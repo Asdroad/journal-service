@@ -25,3 +25,9 @@ def test_lookalikes_do_not_fire(text):
 def test_original_text_is_kept():
     text, keys = expand("нейросеть")
     assert text.startswith("нейросеть") and "искусственный интеллект" in text and keys == ["нейросет"]
+
+
+@pytest.mark.parametrize("text", ["защита от кибератак", "Кибератака на банк", "кибератаками", "киберугрозы предприятию"])
+def test_cyberattack_leads_to_information_security(text):
+    expanded, keys = expand(text)
+    assert keys and "информационная безопасность" in expanded
