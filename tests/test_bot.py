@@ -152,3 +152,48 @@ def test_menu_button_leaves_unfinished_mode(talk):
 def test_changes_command(talk):
     reply, bad = talk("/changes 1.2.2", "/changes абв")
     assert "Перечень ВАК с" in reply.text and "1.2.2" in reply.text and "Не похоже" in bad.text
+
+
+def test_follow_and_unfollow(talk, monkeypatch, tmp_path):
+    from journals.watch import Watchlist
+    watch = Watchlist(tmp_path / "w.sqlite")
+    monkeypatch.setattr(app, "watchlist", watch)
+    monkeypatch.setattr(app, "whitelist", Levels(card=CARD))
+    card, = talk("журнал")
+    assert card.reply_markup.inline_keyboard[0][0].callback_data == "w:2307-8162"
+    listing, = talk("@w:2307-8162", "/watching")
+    assert "2307-8162" in listing.text and watch.of_chat(USER.id)
+    edited, = talk("@u:2307-8162")
+    assert "ни за чем не следите" in edited.text and not watch.of_chat(USER.id)
+
+
+def test_watching_in_group_chat_uses_the_person(talk, monkeypatch, tmp_path):
+    from journals.watch import Watchlist
+    watch = Watchlist(tmp_path / "w.sqlite")
+    watch.add(USER.id, "2307-8162", "Журнал")
+    monkeypatch.setattr(app, "watchlist", watch)
+    global CHAT
+    old, CHAT = CHAT, Chat(id=-100, type="group")
+    try:
+        listing, = talk("/watching")
+    finally:
+        CHAT = old
+    assert "2307-8162" in listing.text
+
+
+def test_inline_query(talk, monkeypatch):
+    from journals.whitelist import Level
+    monkeypatch.setattr(app.whitelist, "level", lambda issn: Level(1, 4, 2025, None), raising=False)
+    by_issn = app.inline_results("2307-8162")
+    by_code = app.inline_results("1.2.2")
+    assert "уровень 4" in by_issn[0].input_message_content.message_text
+    assert "журналов 2" in by_code[0].title
+    assert app.inline_results("чего нет") == [] and app.inline_results("") == []
+
+
+def test_inline_survives_dead_site(talk, monkeypatch):
+    from journals.whitelist import SourceUnavailable
+    def down(issn):
+        raise SourceUnavailable
+    monkeypatch.setattr(app.whitelist, "level", down, raising=False)
+    assert "Белый список не ответил" in app.inline_results("2307-8162")[0].input_message_content.message_text

@@ -14,6 +14,9 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import (
     BufferedInputFile,
     CallbackQuery,
+    InlineQuery,
+    InlineQueryResultArticle,
+    InputTextMessageContent,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
     KeyboardButton,
@@ -29,7 +32,8 @@ from journals.export import check_csv, vak_csv
 from journals.matching import MIN_WORDS, level_weight, terms
 from journals.references import check
 from journals.vak import VakList, VakNotLoaded, parse_codes
-from journals.whitelist import DEFAULT_CACHE, SourceUnavailable, WhitelistClient
+from journals.watch import Watchlist, check_all
+from journals.whitelist import DEFAULT_CACHE, SourceUnavailable, WhitelistClient, normalize_issn
 
 BTN_JOURNAL = "Проверить журнал"
 BTN_CODE = "Журналы по специальности"
@@ -50,6 +54,20 @@ MENU = ReplyKeyboardMarkup(
 
 router = Router()
 whitelist = WhitelistClient(cache_path=DEFAULT_CACHE)
+watchlist: Watchlist | None = None  # создаётся при запуске: тестам и импорту файл не нужен
+CHECK_EVERY = 24 * 3600
+
+
+def watchlist_or_open() -> Watchlist:
+    global watchlist
+    if watchlist is None:
+        watchlist = Watchlist()
+    return watchlist
+
+
+def follow_keyboard(issn: str) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text="🔔 Следить за журналом", callback_data=f"w:{issn}")]])
 vak = VakList()
 
 
@@ -124,6 +142,96 @@ async def show_changes(message: Message, command: CommandObject) -> None:
         return
     diff = await asyncio.to_thread(since_date, index, index.as_of - timedelta(days=183), codes)
     await message.answer(text.changes_message(diff, codes))
+
+
+@router.callback_query(F.data.startswith("w:"))
+async def follow(query: CallbackQuery) -> None:
+    issn = normalize_issn(query.data[2:])
+    title = (query.message.text or issn or "").split("\n")[0][:200] if query.message else issn
+    if not issn:
+        await query.answer()
+        return
+    added = await asyncio.to_thread(watchlist_or_open().add, query.from_user.id, issn, title)
+    await query.answer("Буду сообщать об изменениях" if added else text.WATCH_LIMIT, show_alert=not added)
+
+
+@router.callback_query(F.data.startswith("u:"))
+async def unfollow(query: CallbackQuery) -> None:
+    await asyncio.to_thread(watchlist_or_open().remove, query.from_user.id, query.data[2:])
+    await query.answer("Больше не слежу")
+    items = await asyncio.to_thread(watchlist_or_open().of_chat, query.from_user.id)
+    try:
+        await query.message.edit_text(text.watching_message(items), reply_markup=watching_keyboard(items))
+    except TelegramBadRequest:
+        pass
+
+
+def watching_keyboard(items) -> InlineKeyboardMarkup | None:
+    if not items:
+        return None
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text=f"✖ {title[:50]}", callback_data=f"u:{issn}")] for issn, title in items])
+
+
+@router.message(Command("watching"))
+async def show_watching(message: Message) -> None:
+    # Подписки принадлежат человеку, а не чату: в группе список тот же, что в личке.
+    items = await asyncio.to_thread(watchlist_or_open().of_chat, message.from_user.id)
+    await message.answer(text.watching_message(items), reply_markup=watching_keyboard(items))
+
+
+@router.inline_query()
+async def inline(query: InlineQuery) -> None:
+    """«@бот 2307-8162» или «@бот 1.2.2» в любом чате: короткий ответ без захода в бота."""
+    results = await asyncio.to_thread(inline_results, query.query.strip())
+    await query.answer(results, cache_time=300, is_personal=False)
+
+
+def inline_results(query: str) -> list[InlineQueryResultArticle]:
+    if not query:
+        return []
+    try:
+        index = vak.index
+    except VakNotLoaded:
+        return []
+    codes = parse_codes(query)
+    if codes and len(codes) <= MAX_CODES:
+        hits = index.by_codes(codes)
+        code = "+".join(codes)
+        return [InlineQueryResultArticle(
+            id=f"v{code}", title=f"Перечень ВАК, {code}: журналов {len(hits)}",
+            description=", ".join(h.title for h in hits[:3])[:200],
+            input_message_content=InputTextMessageContent(
+                message_text=text.vak_message(code, hits, 1, index.as_of), parse_mode="HTML"))]
+    issn = normalize_issn(query)
+    record = index.by_issn.get(issn) if issn else index.by_title(query)
+    if record is None:
+        return []
+    try:
+        level = whitelist.level(record.issns[0]) if record.issns else None
+        known = True
+    except SourceUnavailable:
+        level, known = None, False
+    summary = text.inline_summary(record, level, known)
+    return [InlineQueryResultArticle(
+        id=f"j{record.id}", title=record.title[:200], description=summary.split("\n", 1)[-1][:200],
+        input_message_content=InputTextMessageContent(message_text=summary, parse_mode="HTML"))]
+
+
+async def watch_loop(bot: Bot) -> None:
+    """Раз в сутки проверить подписки. Ошибка одной проверки не останавливает следующие."""
+    while True:
+        await asyncio.sleep(CHECK_EVERY)
+        try:
+            index = await asyncio.to_thread(lambda: vak.index)
+        except VakNotLoaded:
+            index = None
+        messages = await asyncio.to_thread(check_all, watchlist_or_open(), index, whitelist)
+        for chat, body in messages:
+            try:
+                await bot.send_message(chat, body)
+            except TelegramBadRequest:
+                pass  # пользователь удалил чат с ботом
 
 
 @router.message(Command("code"))
@@ -249,9 +357,13 @@ async def got_text(message: Message, state: FSMContext) -> None:
     # Клиент синхронный: в отдельном потоке он не останавливает остальных пользователей.
     found = await asyncio.to_thread(passport.build, whitelist, vak, message.text)
     if found.card:
-        await message.answer(text.card_message(found.card, found.vak))
+        issn = found.card.issns[0] if found.card.issns else None
+        await message.answer(text.card_message(found.card, found.vak),
+                             reply_markup=follow_keyboard(issn) if issn else None)
     elif found.source_down:
-        await message.answer(text.vak_only_message(found.vak) if found.vak else text.SOURCE_DOWN)
+        keyboard = follow_keyboard(found.vak.issns[0]) if found.vak and found.vak.issns else None
+        await message.answer(text.vak_only_message(found.vak) if found.vak else text.SOURCE_DOWN,
+                             reply_markup=keyboard)
     else:
         result = found.result
         keyboard = choice_keyboard(result) if result.hits else None
@@ -310,7 +422,9 @@ async def show_card(query: CallbackQuery) -> None:
         await query.message.answer(text.SOURCE_DOWN)
         return
     if found:
-        await query.message.answer(text.card_message(found.card, found.vak))
+        issn = found.card.issns[0] if found.card.issns else None
+        await query.message.answer(text.card_message(found.card, found.vak),
+                                   reply_markup=follow_keyboard(issn) if issn else None)
 
 
 @router.callback_query(F.data.startswith("v:"))
@@ -354,7 +468,12 @@ async def main() -> None:
     )
     dispatcher = Dispatcher()
     dispatcher.include_router(router)
-    await dispatcher.start_polling(bot)
+    watchlist_or_open()
+    checker = asyncio.create_task(watch_loop(bot))
+    try:
+        await dispatcher.start_polling(bot)
+    finally:
+        checker.cancel()
 
 
 if __name__ == "__main__":

@@ -16,6 +16,8 @@ START = (
     "• <b>/code</b> — найти код по словам: «математическое моделирование».\n"
     "• <b>/match</b> — подобрать журнал по аннотации статьи.\n"
     "• <b>/changes</b> — что изменилось в перечне за полгода (можно с кодом: /changes 1.2.2).\n"
+    "• <b>/watching</b> — журналы, за которыми вы следите; об изменениях бот напишет сам.\n"
+    "• <b>@бот 2307-8162</b> в любом чате — короткая справка без захода в бота.\n"
     "• <b>/check</b> — проверить список литературы: текстом или файлом .txt."
 )
 IN_YEAR = {"yes": "да", "part": "часть года", "no": "нет", "unknown": "нет данных"}
@@ -125,6 +127,24 @@ def changes_message(diff, codes) -> str:
     if not diff.complete:
         lines += ["", "По истории текущего выпуска: журналы, которых в нём нет совсем, не видны."]
     return "\n".join(lines)
+
+
+WATCH_LIMIT = "Можно следить не больше чем за 30 журналами. Уберите лишние через /watching."
+
+
+def watching_message(items) -> str:
+    if not items:
+        return "Вы ни за чем не следите. Найдите журнал и нажмите «Следить за журналом»."
+    lines = ["<b>Слежу за журналами</b>", "Раз в сутки проверяю Белый список и перечень ВАК.", ""]
+    lines += [f"• {escape(title)} ({issn})" for issn, title in items]
+    return "\n".join(lines)
+
+
+def inline_summary(record, level, known: bool) -> str:
+    wl = level_text(level) if known else "Белый список не ответил"
+    codes = list(dict.fromkeys(s.code for s in record.active()))
+    vak = f"ВАК: {', '.join(codes[:20])}" + ("…" if len(codes) > 20 else "") if codes else "ВАК: нет действующих специальностей"
+    return f"<b>{escape(_short(record.title))}</b> ({', '.join(record.issns) or 'без ISSN'})\nБС: {wl} · {vak}"
 
 
 def level_text(level) -> str:
