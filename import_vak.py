@@ -12,6 +12,16 @@ def progress(page: int, total: int) -> None:
         print(f"\rстраница {page} из {total}", end="", flush=True)
 
 
+def print_changes(previous) -> None:
+    from journals.changes import compare
+
+    old, new = vak.VakList(previous).index, vak.VakList().index
+    diff = compare(old, old.as_of, new, new.as_of)
+    print(f"\nПо сравнению с выпуском на {old.as_of:%d.%m.%Y}:")
+    print(f"  новых журналов: {len(diff.new_journals)}, исключено: {len(diff.gone_journals)}, "
+          f"сменились специальности: {len(diff.changed)}, переименовано: {len(diff.renamed)}")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("pdf", type=Path)
@@ -28,7 +38,10 @@ def main() -> int:
     if missing:
         print(f"\nНе загружено: при разборе потеряны журналы №№ {missing[:20]}", file=sys.stderr)
         return 1
+    previous = vak.archive_current()
     vak.save(journals, as_of)
+    if previous:
+        print_changes(previous)
     print(f"\nЖурналов: {len(journals)}; по состоянию на: {as_of or 'дата не найдена'}")
     # Эти числа — самопроверка разбора: при смене формата PDF они заметно вырастут.
     print("без ISSN:", sum(not j.issns for j in journals))

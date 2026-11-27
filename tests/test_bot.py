@@ -147,3 +147,8 @@ def test_bad_files(talk):
 def test_menu_button_leaves_unfinished_mode(talk):
     _, second, _ = talk("/check", app.BTN_CODE, "1.2.2")
     assert "Введите код" in second.text
+
+
+def test_changes_command(talk):
+    reply, bad = talk("/changes 1.2.2", "/changes абв")
+    assert "Перечень ВАК с" in reply.text and "1.2.2" in reply.text and "Не похоже" in bad.text

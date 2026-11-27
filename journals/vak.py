@@ -243,6 +243,25 @@ def save(journals: list[VakJournal], as_of: date | None, db_path: Path = DEFAULT
     os.replace(tmp, db_path)
 
 
+RELEASES = DEFAULT_DB.parent / "releases"
+
+
+def archive_current(db_path: Path = DEFAULT_DB, releases: Path = RELEASES) -> Path | None:
+    """Сохранить текущий выпуск перед заменой: без него не с чем будет сравнить новый."""
+    if not db_path.exists():
+        return None
+    with closing(sqlite3.connect(db_path)) as db:
+        as_of = db.execute("SELECT as_of FROM meta").fetchone()[0] or "без-даты"
+    releases.mkdir(parents=True, exist_ok=True)
+    target = releases / f"vak_{as_of}.sqlite"
+    target.write_bytes(db_path.read_bytes())
+    return target
+
+
+def list_releases(releases: Path = RELEASES) -> list[Path]:
+    return sorted(releases.glob("vak_*.sqlite"))
+
+
 class VakList:
     def __init__(self, db_path: Path = DEFAULT_DB):
         self._path = Path(db_path)

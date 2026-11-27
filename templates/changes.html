@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Изменения перечня ВАК{% endblock %}
+{% macro journals(items, kind) %}
+<ul class="mt-3 divide-y divide-border overflow-hidden rounded-lg border border-border bg-card text-sm">
+  {% for c in items %}
+  <li class="px-4 py-3">
+    <span class="font-medium">{{ c.title }}</span>
+    <span class="text-muted-foreground tabular-nums"> · {% for i in c.issns %}<a class="text-primary underline-offset-4 hover:underline" href="{{ url_for('index', q=i) }}">{{ i }}</a>{% if not loop.last %}, {% endif %}{% else %}без ISSN{% endfor %}</span>
+    {% if c.old_title %}<span class="mt-1 block text-muted-foreground">Было: {{ c.old_title }}</span>{% endif %}
+    {% if c.added and kind != "gone" %}<span class="mt-1 block text-good">+ {{ c.added | join(", ") }}</span>{% endif %}
+    {% if c.removed and kind != "new" %}<span class="mt-1 block text-bad">− {{ c.removed | join(", ") }}</span>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endmacro %}
+{% block main %}
+<form action="{{ url_for('changes_page') }}" class="flex flex-col gap-3 sm:flex-row sm:items-end">
+  {% if releases %}
+  <label class="text-sm font-medium">Сравнить с выпуском
+    <select name="release" class="mt-2 h-11 w-full rounded-md border border-border bg-card px-3 text-base font-normal">
+      <option value="">— по истории текущего —</option>
+      {% for r in releases %}<option value="{{ r.isoformat() }}" {% if r.isoformat() == release %}selected{% endif %}>на {{ r.strftime("%d.%m.%Y") }}</option>{% endfor %}
+    </select>
+  </label>
+  {% endif %}
+  <label class="text-sm font-medium">За период
+    <select name="months" class="mt-2 h-11 w-full rounded-md border border-border bg-card px-3 text-base font-normal">
+      {% for value, label in [("3", "3 месяца"), ("6", "полгода"), ("12", "год"), ("24", "два года")] %}<option value="{{ value }}" {% if value == months %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </label>
+  <label class="flex-1 text-sm font-medium">Специальность (необязательно)
+    <input name="code" value="{{ raw }}" maxlength="100" autocomplete="off" placeholder="1.2.2" class="mt-2 h-11 w-full rounded-md border border-border bg-card px-3 text-base font-normal placeholder:text-muted-foreground">
+  </label>
+  <button class="inline-flex h-11 items-center justify-center gap-2 rounded-md bg-primary px-5 font-medium text-primary-foreground hover:opacity-90">Показать</button>
+</form>
+<div class="mt-8">
+  <h2 class="text-xl font-semibold">С {{ diff.since.strftime("%d.%m.%Y") }} по {{ diff.until.strftime("%d.%m.%Y") }}{% if codes %}, специальность {{ codes | join(" + ") }}{% endif %}</h2>
+  <p class="mt-1 text-sm text-muted-foreground">Добавлено журналов: {{ diff.new_journals | length }}. Исключено: {{ diff.gone_journals | length }}. Сменились специальности: {{ diff.changed | length }}.{% if diff.renamed %} Переименовано: {{ diff.renamed | length }}.{% endif %}</p>
+  {% if not diff.complete %}<p class="mt-3 flex gap-3 rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">{{ icon("alert") }}<span>Посчитано по датам «с» и «по» внутри текущего выпуска. Журналы, которых в нём больше нет совсем, здесь не видны: для этого загрузите прежний выпуск, и его можно будет выбрать для сравнения.</span></p>{% endif %}
+  {% if diff.empty %}<p class="mt-4 rounded-lg border border-border bg-card p-5">Изменений за этот период нет.</p>{% endif %}
+  {% if diff.new_journals %}<h3 class="mt-8 font-semibold">Добавлены</h3>{{ journals(diff.new_journals, "new") }}{% endif %}
+  {% if diff.gone_journals %}<h3 class="mt-8 font-semibold">Исключены</h3>{{ journals(diff.gone_journals, "gone") }}{% endif %}
+  {% if diff.changed %}<h3 class="mt-8 font-semibold">Сменились специальности</h3>{{ journals(diff.changed, "changed") }}{% endif %}
+  {% if diff.renamed %}<h3 class="mt-8 font-semibold">Переименованы</h3>{{ journals(diff.renamed, "renamed") }}{% endif %}
+</div>
+{% endblock %}

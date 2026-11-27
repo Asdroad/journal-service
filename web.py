@@ -105,6 +105,28 @@ def create_app(whitelist: WhitelistClient | None = None, vak: VakList | None = N
             bad_code=bool(raw and not codes), directory=vak.index.directory(),
             weights={**{str(k): v for k, v in LEVEL_WEIGHT.items()}, "none": NO_LEVEL_WEIGHT})
 
+    @app.get("/changes")
+    def changes_page():
+        from datetime import date, timedelta
+
+        from journals.changes import compare, since_date
+        from journals.vak import list_releases
+
+        catalog = vak.index
+        codes = parse_codes(request.args.get("code", "").strip()[:100])
+        releases = [VakList(p) for p in list_releases()]
+        release = request.args.get("release", "")
+        old = next((r for r in releases if r.index.as_of.isoformat() == release), None)
+        if old is not None:
+            diff = compare(old.index, old.index.as_of, catalog, catalog.as_of, codes)
+        else:
+            months = request.args.get("months", "6")
+            months = int(months) if months in ("3", "6", "12", "24") else 6
+            diff = since_date(catalog, catalog.as_of - timedelta(days=round(months * 30.44)), codes)
+        return render_template("changes.html", tab="vak", diff=diff, codes=codes,
+                               raw=request.args.get("code", ""), months=request.args.get("months", "6"),
+                               releases=[r.index.as_of for r in releases], release=release)
+
     @app.get("/api/levels")
     def api_levels():
         issns = [normalize_issn(i) for i in request.args.get("issn", "").split(",")]

@@ -2,12 +2,13 @@
 
 import asyncio
 import os
+from datetime import timedelta
 import sys
 
 from aiogram import Bot, Dispatcher, F, Router
 from aiogram.client.default import DefaultBotProperties
 from aiogram.exceptions import TelegramBadRequest
-from aiogram.filters import Command, CommandStart
+from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import (
@@ -106,6 +107,23 @@ async def ask_journal(message: Message, state: FSMContext) -> None:
 async def ask_code(message: Message, state: FSMContext) -> None:
     await state.set_state(Ask.code)
     await message.answer(text.ASK_CODE)
+
+
+@router.message(Command("changes"))
+async def show_changes(message: Message, command: CommandObject) -> None:
+    from journals.changes import since_date
+
+    codes = parse_codes(command.args or "")
+    if command.args and not codes:
+        await message.answer(text.BAD_CODE)
+        return
+    try:
+        index = await asyncio.to_thread(lambda: vak.index)
+    except VakNotLoaded:
+        await message.answer(text.VAK_NOT_LOADED)
+        return
+    diff = await asyncio.to_thread(since_date, index, index.as_of - timedelta(days=183), codes)
+    await message.answer(text.changes_message(diff, codes))
 
 
 @router.message(Command("code"))

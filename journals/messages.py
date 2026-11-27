@@ -15,6 +15,7 @@ START = (
     "(1.2.2 + 2.3.5) — журналы, подходящие сразу под все.\n"
     "• <b>/code</b> — найти код по словам: «математическое моделирование».\n"
     "• <b>/match</b> — подобрать журнал по аннотации статьи.\n"
+    "• <b>/changes</b> — что изменилось в перечне за полгода (можно с кодом: /changes 1.2.2).\n"
     "• <b>/check</b> — проверить список литературы: текстом или файлом .txt."
 )
 IN_YEAR = {"yes": "да", "part": "часть года", "no": "нет", "unknown": "нет данных"}
@@ -107,6 +108,22 @@ def match_message(result, levels: dict | None = None) -> str:
             known = next((i for i in m.record.issns if i in levels), None)
             lines[-1] += f" · {level_text(levels[known]) if known else 'БС не ответил'}"
     lines += ["", "Подбор по названиям журналов и специальностей, не по статьям: проверьте тематику на сайте журнала."]
+    return "\n".join(lines)
+
+
+def changes_message(diff, codes) -> str:
+    head = f"<b>Перечень ВАК с {diff.since:%d.%m.%Y}</b>" + (f", специальность {' + '.join(codes)}" if codes else "")
+    lines = [head, f"Добавлено: {len(diff.new_journals)} · исключено: {len(diff.gone_journals)} · "
+                   f"сменились специальности: {len(diff.changed)}"]
+    for title, items, mark in (("Добавлены", diff.new_journals, "+"), ("Исключены", diff.gone_journals, "−")):
+        if items:
+            lines += ["", f"<b>{title}</b>"] + [f"{mark} {escape(_short(c.title))}" for c in items[:15]]
+            if len(items) > 15:
+                lines.append(f"…и ещё {len(items) - 15}, полный список — на сайте сервиса")
+    if diff.empty:
+        lines += ["", "Изменений нет."]
+    if not diff.complete:
+        lines += ["", "По истории текущего выпуска: журналы, которых в нём нет совсем, не видны."]
     return "\n".join(lines)
 
 

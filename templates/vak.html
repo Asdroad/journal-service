@@ -25,7 +25,7 @@
   <div class="flex flex-wrap items-end justify-between gap-3">
     <div class="min-w-0"><h2 class="text-xl font-semibold">{{ "Специальность" if codes | length == 1 else "Специальности" }} {{ codes | join(" + ") }}</h2>
       {% for i in names %}<p class="mt-1 text-sm">{% if codes | length > 1 %}{{ i.code }} {% endif %}{{ i.name }}</p>{% endfor %}
-      <p class="mt-1 text-sm text-muted-foreground">Журналов{% if codes | length > 1 %}, подходящих под все коды{% endif %}: {{ hits | length }}. Перечень на {{ as_of.strftime("%d.%m.%Y") }}</p></div>
+      <p class="mt-1 text-sm text-muted-foreground">Журналов{% if codes | length > 1 %}, подходящих под все коды{% endif %}: {{ hits | length }}. Перечень на {{ as_of.strftime("%d.%m.%Y") }}. <a class="text-primary underline underline-offset-4" href="{{ url_for('changes_page', code=codes | join('+')) }}">Изменения</a></p></div>
   </div>
   {% if sciences | length > 1 %}
   <nav class="mt-4 flex flex-wrap gap-2 text-sm" aria-label="Отрасль науки">
@@ -55,7 +55,7 @@
 {% elif raw %}
   <p class="flex gap-3 rounded-lg border border-border bg-card p-5 text-warn">{{ icon("alert") }}Не похоже на код специальности, и по словам ничего не нашлось. Код — три числа через точку, например 1.2.2.</p>
 {% else %}
-  <p class="text-sm text-muted-foreground">В перечне {{ total }} журналов, по состоянию на {{ as_of.strftime("%d.%m.%Y") }}. Можно ввести несколько кодов: найдутся журналы, подходящие под все сразу.</p>
+  <p class="text-sm text-muted-foreground">В перечне {{ total }} журналов, по состоянию на {{ as_of.strftime("%d.%m.%Y") }}. Можно ввести несколько кодов: найдутся журналы, подходящие под все сразу. <a class="text-primary underline underline-offset-4" href="{{ url_for('changes_page') }}">Что изменилось за полгода</a></p>
   <details class="mt-5"><summary class="cursor-pointer py-2 font-medium">Все специальности: {{ directory | length }}</summary>{{ specialties(directory) }}</details>
 {% endif %}
 </div>
