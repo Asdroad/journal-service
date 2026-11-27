@@ -202,3 +202,14 @@ def test_inline_survives_dead_site(talk, monkeypatch):
 def test_word_button(talk):
     message, = talk("@d:1.2.2")
     assert message.document.filename == "vak_1.2.2.docx"
+
+
+def test_eligible_command(talk):
+    yes, help_, bad_date = talk("/eligible 2307-8162; 03.2024; 1.2.2", "/eligible", "/eligible 2307-8162; вчера")
+    assert "✅ Засчитается" in yes.text and "1.2.2: с 01.02.2022" in yes.text
+    assert "точку с запятой" in help_.text and "точку с запятой" in bad_date.text
+
+
+def test_eligible_command_other_specialty(talk):
+    reply, = talk("/eligible 2713-1734; 2024; 5.2.4")
+    assert "не по этой специальности" in reply.text and "1.2.2" in reply.text

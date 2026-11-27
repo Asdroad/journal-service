@@ -18,6 +18,7 @@ START = (
     "• <b>/changes</b> — что изменилось в перечне за полгода (можно с кодом: /changes 1.2.2).\n"
     "• <b>/watching</b> — журналы, за которыми вы следите; об изменениях бот напишет сам.\n"
     "• <b>@бот 2307-8162</b> в любом чате — короткая справка без захода в бота.\n"
+    "• <b>/eligible</b> — засчитается ли публикация: журнал, дата выхода, специальность.\n"
     "• <b>/check</b> — проверить список литературы: текстом или файлом .txt."
 )
 IN_YEAR = {"yes": "да", "part": "часть года", "no": "нет", "unknown": "нет данных"}
@@ -149,6 +150,42 @@ def inline_summary(record, level, known: bool) -> str:
     codes = list(dict.fromkeys(s.code for s in record.active()))
     vak = f"ВАК: {', '.join(codes[:20])}" + ("…" if len(codes) > 20 else "") if codes else "ВАК: нет действующих специальностей"
     return f"<b>{escape(_short(record.title))}</b> ({', '.join(record.issns) or 'без ISSN'})\nБС: {wl} · {vak}"
+
+
+ELIGIBLE_HELP = (
+    "Проверю, засчитается ли публикация. Пришлите через точку с запятой:\n"
+    "<code>/eligible журнал; когда вышла статья; специальность</code>\n"
+    "Например: <code>/eligible 2307-8162; 03.2024; 1.2.2</code>\n"
+    "Дата — год, месяц или день; специальность можно не указывать."
+)
+_VAK_VERDICT = {
+    "yes": "✅ Засчитается: журнал был в перечне ВАК",
+    "part": "⚠️ Зависит от даты: журнал был в перечне только часть этого периода",
+    "other": "❌ Журнал был в перечне, но не по этой специальности",
+    "no": "❌ Не засчитается: журнала в этот период не было в перечне",
+    "not_listed": "❌ Журнала нет в загруженном перечне ВАК",
+    "unknown": "⚠️ Нельзя сказать по данным перечня",
+}
+_WL_VERDICT = {"in": "был в списке", "part": "в списке только часть периода", "not_yet": "ещё не был в списке",
+               "excluded": "уже исключён", "not_in": "нет в списке", "unknown": "сайт РЦНИ не ответил"}
+
+
+def eligible_message(title: str, period, codes, vak, wl, as_of) -> str:
+    head = f"<b>{escape(_short(title))}</b> · {period.label}" + (f" · {' + '.join(codes)}" if codes else "")
+    lines = [head, "", _VAK_VERDICT[vak.status]]
+    if vak.note:
+        lines.append(escape(vak.note))
+    if vak.codes_then:
+        lines.append("Специальности журнала тогда: " + ", ".join(vak.codes_then[:25]))
+    for s in vak.periods:
+        start = f"{s.start:%d.%m.%Y}" if s.start else "?"
+        lines.append(f"• {s.code}: с {start}" + (f" по {s.end:%d.%m.%Y}" if s.end else ""))
+    level = f", уровень {wl.level} ({wl.level_year})" if wl.level else ""
+    lines += ["", f"Белый список: {_WL_VERDICT[wl.status]}{level}"]
+    if wl.note:
+        lines.append(escape(wl.note))
+    lines += ["", f"По перечню на {as_of:%d.%m.%Y}. Окончательно решает диссертационный совет."]
+    return "\n".join(lines)
 
 
 def level_text(level) -> str:

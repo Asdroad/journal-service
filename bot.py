@@ -235,6 +235,29 @@ async def watch_loop(bot: Bot) -> None:
                 pass  # пользователь удалил чат с ботом
 
 
+@router.message(Command("eligible"))
+async def eligible(message: Message, command: CommandObject) -> None:
+    from journals.eligibility import check_vak, check_whitelist, parse_when
+
+    parts = [p.strip() for p in (command.args or "").split(";")]
+    period = parse_when(parts[1]) if len(parts) > 1 else None
+    codes = parse_codes(parts[2]) if len(parts) > 2 and parts[2] else []
+    if not parts[0] or period is None or (len(parts) > 2 and parts[2] and not codes):
+        await message.answer(text.ELIGIBLE_HELP)
+        return
+    try:
+        index = await asyncio.to_thread(lambda: vak.index)
+    except VakNotLoaded:
+        await message.answer(text.VAK_NOT_LOADED)
+        return
+    await message.bot.send_chat_action(message.chat.id, "typing")
+    found = await asyncio.to_thread(passport.build, whitelist, vak, parts[0])
+    title = found.vak.title if found.vak else (found.card.title if found.card else parts[0])
+    await message.answer(text.eligible_message(
+        title, period, codes, check_vak(found.vak, period, codes, index.as_of),
+        check_whitelist(found.card, period, found.source_down), index.as_of))
+
+
 @router.message(Command("code"))
 @router.message(F.text == BTN_WORDS)
 async def ask_words(message: Message, state: FSMContext) -> None:
