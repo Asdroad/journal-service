@@ -11,6 +11,7 @@ from journals.vak import VakList, VakNotLoaded, parse_codes
 from journals.whitelist import DEFAULT_CACHE, SourceUnavailable, WhitelistClient, normalize_issn
 
 MAX_CODES = 6
+MAX_COMPARE = 3
 MAX_LEVELS = 10  # за один запрос; страница просит порциями
 MAX_TEXT = 100_000
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -145,6 +146,18 @@ def create_app(whitelist: WhitelistClient | None = None, vak: VakList | None = N
         return render_template("changes.html", tab="vak", diff=diff, codes=codes,
                                raw=request.args.get("code", ""), months=request.args.get("months", "6"),
                                releases=[r.index.as_of for r in releases], release=release)
+
+    @app.get("/compare")
+    def compare_page():
+        queries = [q.strip()[:300] for q in request.args.getlist("q") if q.strip()][:MAX_COMPARE]
+        found = [(q, passport.build(whitelist, vak, q)) for q in queries]
+        columns = [(q, p) for q, p in found if p.card or p.vak]
+        codes = [set(s.code for s in p.vak.active()) if p.vak else set() for _, p in columns]
+        shared = set.intersection(*codes) if len(codes) > 1 else set()
+        return render_template("compare.html", tab="journal", queries=queries + [""] * (MAX_COMPARE - len(queries)),
+                               columns=columns, shared=sorted(shared, key=lambda c: [int(n) for n in c.split(".")]),
+                               missing=[q for q, p in found if not (p.card or p.vak)],
+                               down=any(p.source_down for _, p in found))
 
     @app.get("/stats")
     def stats_page():

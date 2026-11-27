@@ -55,7 +55,10 @@
       </table>
     </details>
     {% endif %}
-    <a class="mt-5 inline-flex items-center gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline" href="{{ card.url }}">{{ icon("external", "size-4") }}Карточка на сайте РЦНИ</a>
+    <div class="mt-5 flex flex-wrap gap-x-6 gap-y-2">
+      <a class="inline-flex items-center gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline" href="{{ card.url }}">{{ icon("external", "size-4") }}Карточка на сайте РЦНИ</a>
+      {% if card.issns %}<a class="inline-flex items-center gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline" href="{{ url_for('compare_page', q=card.issns[0]) }}">Сравнить с другим журналом</a>{% endif %}
+    </div>
   </article>
 {% elif result and result.hits %}
   <p class="text-sm text-muted-foreground">Точного совпадения нет. Выберите журнал{% if result.total > result.hits | length %} (показаны {{ result.hits | length }} из {{ result.total }}, уточните название){% endif %}:</p>

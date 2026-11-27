@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Сравнение журналов{% endblock %}
+{% block main %}
+<form action="{{ url_for('compare_page') }}" class="grid gap-2 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
+  {% for q in queries %}
+  <label class="text-sm font-medium">Журнал {{ loop.index }}
+    <input name="q" value="{{ q }}" maxlength="300" autocomplete="off" placeholder="Название или ISSN" class="mt-2 h-11 w-full rounded-md border border-border bg-card px-3 text-base font-normal placeholder:text-muted-foreground">
+  </label>
+  {% endfor %}
+  <button class="inline-flex h-11 items-center justify-center gap-2 rounded-md bg-primary px-5 font-medium text-primary-foreground hover:opacity-90">Сравнить</button>
+</form>
+<div class="mt-8">
+{% if down %}<p class="mb-4 flex gap-3 rounded-lg border border-border bg-card p-4 text-sm text-warn">{{ icon("alert") }}Сайт РЦНИ не ответил: данные Белого списка могут быть неполными.</p>{% endif %}
+{% for q in missing %}<p class="mb-2 text-sm text-warn">«{{ q }}» не найден однозначно: введите ISSN.</p>{% endfor %}
+{% if columns %}
+  {% macro row(label) %}<tr class="border-t border-border align-top"><th scope="row" class="w-36 py-3 pr-3 text-left font-normal text-muted-foreground">{{ label }}</th>{{ caller() }}</tr>{% endmacro %}
+  <div class="overflow-x-auto rounded-lg border border-border bg-card px-4">
+    <table class="w-full min-w-[36rem] text-sm">
+      <thead><tr><th class="w-36"></th>{% for q, p in columns %}<th class="py-3 pr-3 text-left align-bottom font-semibold">{{ p.card.title if p.card else p.vak.title }}</th>{% endfor %}</tr></thead>
+      <tbody>
+        {% call row("ISSN") %}{% for q, p in columns %}<td class="py-3 pr-3 tabular-nums">{{ (p.card.issns if p.card else p.vak.issns) | join(", ") or "—" }}</td>{% endfor %}{% endcall %}
+        {% call row("Белый список") %}{% for q, p in columns %}<td class="py-3 pr-3">{% if p.card %}<span class="{{ 'text-good' if p.card.in_list else 'text-bad' }}">{{ p.card | card_status }}</span>{% elif p.source_down %}нет ответа{% else %}не найден{% endif %}</td>{% endfor %}{% endcall %}
+        {% call row("Уровень") %}{% for q, p in columns %}<td class="py-3 pr-3 text-lg font-semibold tabular-nums">{{ p.card.level if p.card and p.card.level else "—" }}{% if p.card and p.card.level %} <span class="text-sm font-normal text-muted-foreground">({{ p.card.level_year }})</span>{% endif %}</td>{% endfor %}{% endcall %}
+        {% call row("Квартиль") %}{% for q, p in columns %}<td class="py-3 pr-3">{% for qq in (p.card.best_quartiles if p.card else []) %}<span class="block"><b>{{ qq.value }}</b> {{ qq.source }} {{ qq.year }}</span>{% else %}—{% endfor %}</td>{% endfor %}{% endcall %}
+        {% call row("Специальностей ВАК") %}{% for q, p in columns %}<td class="py-3 pr-3 tabular-nums">{{ (p.vak.active() | map(attribute="code") | unique | list | length) if p.vak else "нет в перечне" }}</td>{% endfor %}{% endcall %}
+        {% call row("В перечне ВАК с") %}{% for q, p in columns %}{% set starts = (p.vak.active() | map(attribute="start") | select | list) if p.vak else [] %}<td class="py-3 pr-3 tabular-nums">{{ (starts | min).strftime("%d.%m.%Y") if starts else "—" }}</td>{% endfor %}{% endcall %}
+        {% call row("Страна, язык") %}{% for q, p in columns %}<td class="py-3 pr-3">{{ [p.card.countries, p.card.languages] | select | join(", ") if p.card else "—" }}</td>{% endfor %}{% endcall %}
+        {% call row("Базы") %}{% for q, p in columns %}<td class="py-3 pr-3">{{ p.card.indexes | join(", ") if p.card and p.card.indexes else "—" }}</td>{% endfor %}{% endcall %}
+      </tbody>
+    </table>
+  </div>
+  {% if columns | length > 1 %}
+  <h2 class="mt-8 text-lg font-semibold">Общие специальности ВАК: {{ shared | length }}</h2>
+  {% if shared %}<p class="mt-2 flex flex-wrap gap-2 text-sm">{% for c in shared %}<a class="rounded-full border border-border bg-card px-3 py-1 text-primary hover:bg-muted" href="{{ url_for('vak_page', code=c) }}">{{ c }}</a>{% endfor %}</p>
+  {% else %}<p class="mt-2 text-sm text-muted-foreground">Ни одной: журналы принимают статьи по разным специальностям.</p>{% endif %}
+  {% endif %}
+{% elif not missing %}
+  <p class="text-sm text-muted-foreground">Введите от двух до трёх журналов: увидите уровень, квартиль и специальности рядом, а ниже — общие специальности.</p>
+{% endif %}
+</div>
+{% endblock %}
