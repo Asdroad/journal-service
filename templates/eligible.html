@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Засчитается ли публикация{% endblock %}
+{% set VAK_TEXT = {
+  "yes": ("good", "check", "Засчитается: журнал был в перечне ВАК"),
+  "part": ("warn", "alert", "Зависит от даты: журнал был в перечне только часть этого периода"),
+  "other": ("bad", "x", "Журнал был в перечне, но не по этой специальности"),
+  "no": ("bad", "x", "Не засчитается: журнала в этот период не было в перечне"),
+  "not_listed": ("bad", "x", "Журнала нет в загруженном перечне ВАК"),
+  "unknown": ("warn", "alert", "Нельзя сказать по данным перечня"),
+} %}
+{% set WL_TEXT = {
+  "in": "Был в Белом списке", "part": "В Белом списке только часть периода",
+  "not_yet": "Ещё не был в Белом списке", "excluded": "Уже исключён из Белого списка",
+  "not_in": "Нет в Белом списке", "unknown": "Сайт РЦНИ не ответил",
+} %}
+{% block main %}
+<form action="{{ url_for('eligible_page') }}" class="grid gap-3 sm:grid-cols-[2fr_1fr_1fr_auto] sm:items-end">
+  <label class="text-sm font-medium">Журнал
+    <input name="q" value="{{ query }}" required maxlength="300" autocomplete="off" placeholder="Название или ISSN" class="mt-2 h-11 w-full rounded-md border border-border bg-card px-3 text-base font-normal placeholder:text-muted-foreground"></label>
+  <label class="text-sm font-medium">Когда вышла статья
+    <input name="when" value="{{ when }}" required maxlength="40" autocomplete="off" placeholder="03.2024 или 2024" class="mt-2 h-11 w-full rounded-md border border-border bg-card px-3 text-base font-normal placeholder:text-muted-foreground"></label>
+  <label class="text-sm font-medium">Специальность
+    <input name="code" value="{{ raw_code }}" maxlength="100" autocomplete="off" placeholder="1.2.2" class="mt-2 h-11 w-full rounded-md border border-border bg-card px-3 text-base font-normal placeholder:text-muted-foreground"></label>
+  <button class="inline-flex h-11 items-center justify-center gap-2 rounded-md bg-primary px-5 font-medium text-primary-foreground hover:opacity-90">Проверить</button>
+</form>
+<div class="mt-8" aria-live="polite">
+{% if bad_when %}<p class="mb-4 flex gap-3 rounded-lg border border-border bg-card p-4 text-sm text-warn">{{ icon("alert") }}Не понял дату. Подойдёт год (2024), месяц (03.2024 или «март 2024») или день (15.03.2024).</p>{% endif %}
+{% if bad_code %}<p class="mb-4 flex gap-3 rounded-lg border border-border bg-card p-4 text-sm text-warn">{{ icon("alert") }}Код специальности не распознан: проверяю по любой специальности.</p>{% endif %}
+{% if found %}
+  {% set journal_title = found.vak.title if found.vak else (found.card.title if found.card else query) %}
+  {% set v = VAK_TEXT[vak_verdict.status] %}
+  <article class="rounded-lg border border-border bg-card p-5 sm:p-7">
+    <p class="text-sm text-muted-foreground">{{ journal_title }} · {{ period.label }}{% if codes %} · специальность {{ codes | join(" + ") }}{% endif %}</p>
+    <p class="mt-3 flex items-start gap-2 text-lg font-semibold text-{{ v[0] }}">{{ icon(v[1], "size-6 mt-0.5") }}<span>{{ v[2] }}{% if vak_verdict.status == "yes" and codes %} по {{ codes | join(" + ") }}{% endif %}</span></p>
+    {% if vak_verdict.note %}<p class="mt-3 text-sm">{{ vak_verdict.note }}</p>{% endif %}
+    {% if vak_verdict.status == "not_listed" and not is_issn %}<p class="mt-3 text-sm text-muted-foreground">Если журнал искали по названию, попробуйте ISSN: названия у ВАК и РЦНИ пишут по-разному.</p>{% endif %}
+    {% if vak_verdict.codes_then %}<p class="mt-4 text-sm"><span class="text-muted-foreground">Специальности журнала в этот период:</span> {% for c in vak_verdict.codes_then %}<a class="text-primary underline-offset-4 hover:underline" href="{{ url_for('vak_page', code=c) }}">{{ c }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+    {% if vak_verdict.periods %}
+    <table class="mt-4 w-full text-left text-sm">
+      <thead class="text-muted-foreground"><tr><th class="py-2 pr-3 font-medium">Код</th><th class="py-2 pr-3 font-medium">В перечне с</th><th class="py-2 font-medium">по</th></tr></thead>
+      <tbody>{% for s in vak_verdict.periods %}<tr class="border-t border-border"><td class="py-2 pr-3">{{ s.code }} <span class="text-muted-foreground">{{ s.name }}</span></td><td class="py-2 pr-3 tabular-nums">{{ s.start.strftime("%d.%m.%Y") if s.start else "дата не читается" }}</td><td class="py-2 tabular-nums">{{ s.end.strftime("%d.%m.%Y") if s.end else "действует" }}</td></tr>{% endfor %}</tbody>
+    </table>
+    {% endif %}
+    <div class="mt-6 border-t border-border pt-4 text-sm">
+      <p><span class="text-muted-foreground">Белый список:</span> <b>{{ WL_TEXT[wl.status] }}</b>{% if wl.level %}, уровень {{ wl.level }} (список {{ wl.level_year }}){% endif %}.</p>
+      {% if wl.note %}<p class="mt-1 text-muted-foreground">{{ wl.note }}</p>{% endif %}
+      {% if found.card and found.card.saved_on %}<p class="mt-1 text-warn">Данные РЦНИ на {{ found.card.saved_on }}: сайт сейчас не отвечает.</p>{% endif %}
+    </div>
+  </article>
+  <p class="mt-4 text-sm text-muted-foreground">По перечню на {{ as_of.strftime("%d.%m.%Y") }} и карточке РЦНИ. Датой публикации считается дата выхода номера. Окончательно решает диссертационный совет.</p>
+{% elif not query %}
+  <p class="text-sm text-muted-foreground">Укажите журнал и когда вышла статья: сервис проверит, был ли журнал в перечне ВАК по вашей специальности именно тогда и что о нём говорил Белый список.</p>
+{% endif %}
+</div>
+{% endblock %}

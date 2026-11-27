@@ -115,3 +115,32 @@ def test_card_keeps_levels_by_year():
     card = Card(1, "", [])
     apply_level(card, {"level_2023": 1, "level_2025": 3, "level_2026": None})
     assert card.levels == {2023: 1, 2025: 3}
+
+
+def page(tmp_path, card=None, **args):
+    from test_interfaces import FakeWhitelist
+    from web import create_app
+    vak.save(vak.parse_rows(ROWS), AS_OF, tmp_path / "w.sqlite")
+    client = create_app(FakeWhitelist(card=card), vak.VakList(tmp_path / "w.sqlite")).test_client()
+    return client.get("/eligible", query_string=args).text
+
+
+def test_page_yes(tmp_path):
+    text = page(tmp_path, CARD, q="1111-1111", when="05.2023", code="1.2.2")
+    assert "Засчитается: журнал был в перечне ВАК" in text and "Ещё не был в Белом списке" in text
+
+
+def test_page_old_codes(tmp_path):
+    text = page(tmp_path, CARD, q="1111-1111", when="2021", code="1.2.2")
+    assert "не по этой специальности" in text and "05.13.18" in text
+
+
+def test_page_bad_input(tmp_path):
+    assert "Не понял дату" in page(tmp_path, q="1111-1111", when="вчера")
+    assert "Укажите журнал" in page(tmp_path)
+
+
+def test_page_unknown_journal(tmp_path):
+    by_issn = page(tmp_path, q="9999-9999", when="2024")
+    assert "нет в загруженном перечне" in by_issn and "попробуйте ISSN" not in by_issn
+    assert "попробуйте ISSN" in page(tmp_path, q="Неизвестный журнал", when="2024")

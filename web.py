@@ -159,6 +159,27 @@ def create_app(whitelist: WhitelistClient | None = None, vak: VakList | None = N
                                missing=[q for q, p in found if not (p.card or p.vak)],
                                down=any(p.source_down for _, p in found))
 
+    @app.get("/eligible")
+    def eligible_page():
+        from journals.eligibility import check_vak, check_whitelist, parse_when
+
+        query = request.args.get("q", "").strip()[:300]
+        when_raw = request.args.get("when", "").strip()[:40]
+        raw_code = request.args.get("code", "").strip()[:100]
+        codes = parse_codes(raw_code)
+        period = parse_when(when_raw) if when_raw else None
+        context = {"tab": "eligible", "query": query, "when": when_raw, "raw_code": raw_code,
+                   "codes": codes, "bad_code": bool(raw_code and not codes),
+                   "bad_when": bool(when_raw and not period), "period": period,
+                   "is_issn": bool(normalize_issn(query))}
+        if query and period:
+            found = passport.build(whitelist, vak, query)
+            context.update(found=found,
+                           vak_verdict=check_vak(found.vak, period, codes, vak.index.as_of),
+                           wl=check_whitelist(found.card, period, found.source_down),
+                           as_of=vak.index.as_of)
+        return render_template("eligible.html", **context)
+
     @app.get("/stats")
     def stats_page():
         from journals import stats
