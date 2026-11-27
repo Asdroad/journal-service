@@ -197,3 +197,8 @@ def test_inline_survives_dead_site(talk, monkeypatch):
         raise SourceUnavailable
     monkeypatch.setattr(app.whitelist, "level", down, raising=False)
     assert "Белый список не ответил" in app.inline_results("2307-8162")[0].input_message_content.message_text
+
+
+def test_word_button(talk):
+    message, = talk("@d:1.2.2")
+    assert message.document.filename == "vak_1.2.2.docx"

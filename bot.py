@@ -97,7 +97,8 @@ def vak_keyboard(code: str, page: int, total: int) -> InlineKeyboardMarkup:
         row.append(InlineKeyboardButton(text="›", callback_data=f"v:{code}:{page + 1}"))
     rows = [row] if row else []
     rows.append([InlineKeyboardButton(text="Уровни Белого списка", callback_data=f"l:{code}:{page}")])
-    rows.append([InlineKeyboardButton(text="Скачать весь список (CSV)", callback_data=f"c:{code}")])
+    rows.append([InlineKeyboardButton(text="Весь список: CSV", callback_data=f"c:{code}"),
+                 InlineKeyboardButton(text="Word", callback_data=f"d:{code}")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -441,6 +442,23 @@ async def turn_page(query: CallbackQuery) -> None:
         await query.message.answer(text.VAK_NOT_LOADED)
     except TelegramBadRequest:
         pass  # двойное нажатие: текст уже такой
+
+
+@router.callback_query(F.data.startswith("d:"))
+async def send_word(query: CallbackQuery) -> None:
+    from journals.docx_export import vak_docx
+
+    code = query.data[2:]
+    await query.answer()
+    try:
+        index = await asyncio.to_thread(lambda: vak.index)
+    except VakNotLoaded:
+        await query.message.answer(text.VAK_NOT_LOADED)
+        return
+    codes = code.split("+")
+    body = await asyncio.to_thread(
+        vak_docx, codes, [i.name for i in index.names(codes)], index.by_codes(codes), index.as_of)
+    await query.message.answer_document(BufferedInputFile(body, f"vak_{code.replace('+', '_')}.docx"))
 
 
 @router.callback_query(F.data.startswith("c:"))

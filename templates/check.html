@@ -12,7 +12,8 @@
       <input name="code" value="{{ raw }}" maxlength="100" autocomplete="off" placeholder="1.2.2" class="mt-2 h-11 w-full rounded-md border border-border bg-card px-3 text-base font-normal placeholder:text-muted-foreground">
     </label>
     <button class="inline-flex h-11 items-center justify-center gap-2 rounded-md bg-primary px-5 font-medium text-primary-foreground hover:opacity-90">{{ icon("check") }}Проверить список</button>
-    {% if rows %}<button name="as" value="csv" class="inline-flex h-11 items-center justify-center gap-2 rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted">{{ icon("download", "size-4") }}CSV</button>{% endif %}
+    {% if rows %}<button name="as" value="csv" class="inline-flex h-11 items-center justify-center gap-2 rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted">{{ icon("download", "size-4") }}CSV</button>
+    <button name="as" value="docx" class="inline-flex h-11 items-center justify-center gap-2 rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted">{{ icon("download", "size-4") }}Word</button>{% endif %}
   </div>
 </form>
 <div class="mt-8" aria-live="polite">

@@ -13,6 +13,7 @@ from journals.whitelist import DEFAULT_CACHE, SourceUnavailable, WhitelistClient
 MAX_CODES = 6
 MAX_LEVELS = 10  # за один запрос; страница просит порциями
 MAX_TEXT = 100_000
+DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
 
 def create_app(whitelist: WhitelistClient | None = None, vak: VakList | None = None) -> Flask:
@@ -79,12 +80,30 @@ def create_app(whitelist: WhitelistClient | None = None, vak: VakList | None = N
         return Response(vak_csv(vak.index.by_codes(codes, science)), mimetype="text/csv",
                         headers={"Content-Disposition": f'attachment; filename="vak_{name}.csv"'})
 
+    @app.get("/vak.docx")
+    def vak_word():
+        from journals.docx_export import vak_docx
+
+        codes, _, science = selection()
+        if not codes:
+            abort(400)
+        catalog = vak.index
+        body = vak_docx(codes, [i.name for i in catalog.names(codes)], catalog.by_codes(codes, science),
+                        catalog.as_of, science)
+        return Response(body, mimetype=DOCX, headers={
+            "Content-Disposition": f'attachment; filename="vak_{"_".join(codes)}.docx"'})
+
     @app.route("/check", methods=["GET", "POST"])
     def check_page():
         text = request.form.get("text", "")[:MAX_TEXT]
         raw = request.form.get("code", "").strip()[:100]
         codes = parse_codes(raw)
         rows = check(text, vak.index, codes) if text.strip() else None
+        if rows and request.form.get("as") == "docx":
+            from journals.docx_export import check_docx
+
+            return Response(check_docx(rows, codes, vak.index.as_of), mimetype=DOCX,
+                            headers={"Content-Disposition": 'attachment; filename="check.docx"'})
         if rows and request.form.get("as") == "csv":
             return Response(check_csv(rows), mimetype="text/csv",
                             headers={"Content-Disposition": 'attachment; filename="check.csv"'})
