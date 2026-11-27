@@ -149,3 +149,10 @@ def test_synonym_finds_the_specialty_the_text_never_names(matcher):
 def test_reasons_are_the_authors_own_words(matcher):
     best = matcher.match(AI).journals[0]
     assert best.reasons and all(w in AI.lower() for w in best.reasons)
+
+
+def test_reasons_are_shown(lst):
+    assert "Сработали слова:" in page(lst, text=AI)
+    from journals import messages
+    text = messages.match_message(lst.index.matcher.match(AI, limit=3))
+    assert "совпали:" in text and len(text) < 4096

@@ -25,6 +25,7 @@
   <ul class="mt-3 divide-y divide-border overflow-hidden rounded-lg border border-border bg-card text-sm">
     {% for m in result.specialties %}<li><a class="grid grid-cols-[4.5rem_1fr] gap-x-3 px-4 py-3 hover:bg-muted" href="{{ url_for('vak_page', code=m.info.code) }}"><span class="font-medium text-primary tabular-nums">{{ m.info.code }}</span><span>{{ m.info.name }}</span></a></li>{% endfor %}
   </ul>
+  {% if result.synonyms %}<p class="mt-3 text-sm text-muted-foreground">Учтены слова из словаря синонимов: {{ result.synonyms | join(", ") }}. Они переведены на язык перечня ВАК.</p>{% endif %}
   <h2 class="mt-8 text-lg font-semibold">Подходящие журналы{% if codes %} по {{ codes | join(" + ") }}{% endif %}</h2>
   <button id="levels" type="button" class="mt-3 inline-flex h-10 items-center gap-2 rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted disabled:opacity-60">Учесть уровни Белого списка</button>
   <p id="levels-status" class="mt-2 text-sm text-muted-foreground" role="status"></p>
@@ -32,7 +33,7 @@
     <table id="journals" class="w-full text-left text-sm" data-weights='{{ weights | tojson }}'>
       <thead class="bg-muted text-muted-foreground"><tr><th class="px-3 py-3 font-medium sm:px-4">Журнал</th><th class="w-24 px-2 py-3 font-medium sm:w-28 sm:px-4">ISSN</th><th class="level hidden w-16 px-2 sm:w-24 py-3 font-medium">Уровень</th></tr></thead>
       <tbody>{% for m in result.journals %}<tr class="border-t border-border align-top" data-issn="{{ m.record.issns[0] if m.record.issns else '' }}" data-score="{{ '%.4f' | format(m.score) }}">
-        <td class="px-3 py-3 sm:px-4"><span class="font-medium">{{ m.record.title }}</span>{% if m.codes %}<span class="mt-1 block text-muted-foreground">Коды: {{ m.codes | join(", ") }}</span>{% endif %}</td>
+        <td class="px-3 py-3 sm:px-4"><span class="font-medium">{{ m.record.title }}</span>{% if m.codes %}<span class="mt-1 block text-muted-foreground">Коды: {{ m.codes | join(", ") }}</span>{% endif %}{% if m.reasons %}<span class="mt-0.5 block text-muted-foreground">Сработали слова: {{ m.reasons | join(", ") }}</span>{% endif %}</td>
         <td class="px-2 py-3 sm:px-4">{% for i in m.record.issns %}<a class="block whitespace-nowrap text-primary underline-offset-4 hover:underline" title="Паспорт журнала" href="{{ url_for('index', q=i) }}">{{ i }}</a>{% else %}—{% endfor %}</td>
         <td class="level hidden px-2 py-3"></td></tr>{% endfor %}</tbody>
     </table>

@@ -106,6 +106,8 @@ def match_message(result, levels: dict | None = None) -> str:
         lines.append(f"{number}. {escape(_short(m.record.title))}\n     ISSN: {', '.join(m.record.issns) or '—'}")
         if m.codes:
             lines[-1] += f" · {', '.join(m.codes)}"
+        if m.reasons:
+            lines[-1] += f"\n     совпали: {escape(', '.join(m.reasons[:3]))}"
         if levels is not None:
             known = next((i for i in m.record.issns if i in levels), None)
             lines[-1] += f" · {level_text(levels[known]) if known else 'БС не ответил'}"
