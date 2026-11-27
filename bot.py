@@ -28,7 +28,7 @@ from journals.export import check_csv, vak_csv
 from journals.matching import MIN_WORDS, level_weight, terms
 from journals.references import check
 from journals.vak import VakList, VakNotLoaded, parse_codes
-from journals.whitelist import SourceUnavailable, WhitelistClient
+from journals.whitelist import DEFAULT_CACHE, SourceUnavailable, WhitelistClient
 
 BTN_JOURNAL = "Проверить журнал"
 BTN_CODE = "Журналы по специальности"
@@ -48,7 +48,7 @@ MENU = ReplyKeyboardMarkup(
 )
 
 router = Router()
-whitelist = WhitelistClient()
+whitelist = WhitelistClient(cache_path=DEFAULT_CACHE)
 vak = VakList()
 
 

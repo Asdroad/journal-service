@@ -13,6 +13,7 @@
 {% if source_down %}
   <p class="flex gap-3 rounded-lg border border-border bg-card p-5 text-warn">{{ icon("alert") }}<span>Сайт Белого списка сейчас не отвечает. Попробуйте через минуту.{% if vak %} Ниже данные перечня ВАК: они хранятся локально.{% endif %}</span></p>
 {% elif card %}
+  {% if card.saved_on %}<p class="mb-3 flex gap-3 rounded-lg border border-border bg-card p-4 text-sm text-warn">{{ icon("alert") }}<span>Сайт РЦНИ сейчас не отвечает. Показаны сохранённые данные на {{ card.saved_on }}.</span></p>{% endif %}
   <article class="rounded-lg border border-border bg-card p-5 sm:p-7">
     <p class="flex items-center gap-2 font-medium {{ 'text-good' if card.in_list else 'text-bad' }}">{{ icon("check" if card.in_list else "x") }}{{ card | card_status }}</p>
     <h2 class="mt-3 text-xl font-semibold text-balance">{{ card.title }}</h2>

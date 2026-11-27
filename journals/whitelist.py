@@ -4,10 +4,15 @@
 квартили. Из API берутся уровень и отметка об исключении — там они однозначны.
 """
 
+import json
 import re
+import sqlite3
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from datetime import datetime
+from pathlib import Path
 
 import requests
 from bs4 import BeautifulSoup
@@ -20,6 +25,21 @@ BASE_URL = "https://journalrank.rcsi.science"
 ISSN_RE = re.compile(r"\b(\d{4})[-–—]?(\d{3}[\dXxХх])\b")
 CACHE_TTL = 6 * 3600
 PAUSE_AFTER_FAILURE = 15  # секунд; иначе десять журналов ждали бы все повторы по очереди
+
+
+DEFAULT_CACHE = Path(__file__).resolve().parent.parent / "data" / "whitelist_cache.sqlite"
+
+
+@dataclass(frozen=True)
+class Page:
+    """Ответ сайта; saved_on — дата, если это сохранённая копия, а сайт не ответил."""
+
+    status_code: int
+    text: str
+    saved_on: str | None = None
+
+    def json(self):
+        return json.loads(self.text)
 
 
 class SourceUnavailable(Exception):
@@ -38,6 +58,7 @@ class SearchHit:
 class SearchResult:
     hits: tuple[SearchHit, ...]
     total: int
+    saved_on: str | None = None
 
 
 @dataclass(frozen=True)
@@ -70,6 +91,7 @@ class Card:
     countries: str | None = None
     indexes: list[str] = field(default_factory=list)
     quartiles: list[Quartile] = field(default_factory=list)
+    saved_on: str | None = None  # сайт не ответил: показана копия от этой даты
 
     @property
     def url(self) -> str:
@@ -213,10 +235,33 @@ def apply_level(card: Card, data: dict) -> None:
         card.excluded = f"{day}.{month}.{year}"
 
 
+class DiskCache:
+    """Ответы РЦНИ на диске: переживают перезапуск и выручают, когда сайт лежит."""
+
+    def __init__(self, path: Path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self._db = sqlite3.connect(path, check_same_thread=False)
+        self._lock = threading.Lock()
+        with self._lock, self._db:
+            self._db.execute(
+                "CREATE TABLE IF NOT EXISTS page (key TEXT PRIMARY KEY, saved REAL, status INTEGER, text TEXT)")
+
+    def get(self, key: str) -> tuple[float, Page] | None:
+        with self._lock:
+            row = self._db.execute("SELECT saved, status, text FROM page WHERE key = ?", (key,)).fetchone()
+        return (row[0], Page(row[1], row[2])) if row else None
+
+    def put(self, key: str, page: Page) -> None:
+        with self._lock, self._db:
+            self._db.execute("INSERT OR REPLACE INTO page VALUES (?, ?, ?, ?)",
+                             (key, time.time(), page.status_code, page.text))
+
+
 class WhitelistClient:
-    def __init__(self, session: requests.Session | None = None):
+    def __init__(self, session: requests.Session | None = None, cache_path: Path | None = None):
         self._session = session or self._make_session()
-        self._cache: dict[str, tuple[float, requests.Response]] = {}
+        self._cache: dict[str, tuple[float, Page]] = {}
+        self._disk = DiskCache(cache_path) if cache_path else None
         self._down_until = 0.0
 
     @staticmethod
@@ -228,13 +273,29 @@ class WhitelistClient:
         session.headers["User-Agent"] = "journal-service/1.0 (student project)"
         return session
 
-    def _get(self, path: str, params: dict | None = None, missing=(404,)) -> requests.Response:
+    def _get(self, path: str, params: dict | None = None, missing=(404,)) -> Page:
         key = f"{path}?{sorted((params or {}).items())}"
         cached = self._cache.get(key)
         if cached and time.monotonic() - cached[0] < CACHE_TTL:
             return cached[1]
-        if time.monotonic() < self._down_until:
-            raise SourceUnavailable("сайт Белого списка не отвечает")
+        saved = self._disk.get(key) if self._disk else None
+        if saved and time.time() - saved[0] < CACHE_TTL:
+            self._cache[key] = (time.monotonic() - (time.time() - saved[0]), saved[1])
+            return saved[1]
+        try:
+            if time.monotonic() < self._down_until:
+                raise SourceUnavailable("сайт Белого списка не отвечает")
+            page = self._fetch(path, params, missing)
+        except SourceUnavailable:
+            if saved:
+                return replace(saved[1], saved_on=datetime.fromtimestamp(saved[0]).strftime("%d.%m.%Y"))
+            raise
+        self._cache[key] = (time.monotonic(), page)
+        if self._disk:
+            self._disk.put(key, page)
+        return page
+
+    def _fetch(self, path: str, params: dict | None, missing) -> Page:
         try:
             response = self._session.get(BASE_URL + path, params=params, timeout=(8, 20))
         except requests.RequestException as error:
@@ -242,8 +303,7 @@ class WhitelistClient:
             raise SourceUnavailable("сайт Белого списка не отвечает") from error
         if response.status_code >= 400 and response.status_code not in missing:
             raise SourceUnavailable(f"сайт Белого списка ответил {response.status_code}")
-        self._cache[key] = (time.monotonic(), response)
-        return response
+        return Page(response.status_code, response.text)
 
     def search(self, query: str) -> SearchResult:
         query = normalize_issn(query) or " ".join(query.split())
@@ -260,7 +320,7 @@ class WhitelistClient:
         response = self._get(
             "/ru/record-sources/", {"s": query, "disc": "true", "pagesize": "25"}
         )
-        return parse_search(response.text)
+        return replace(parse_search(response.text), saved_on=response.saved_on)
 
     def card(self, journal_id: int) -> Card | None:
         with ThreadPoolExecutor(max_workers=2) as pool:
@@ -275,12 +335,17 @@ class WhitelistClient:
             if response.status_code == 404:
                 return None
             card = parse_card(journal_id, response.text)
-            card.quartiles = parse_quartiles(quartiles.result().text)
+            pages = [response, quartiles.result()]
+            card.quartiles = parse_quartiles(pages[1].text)
         if card.issns:
             level = self._get(f"/api/record-sources/{card.issns[0]}/level")
+            pages.append(level)
             # Один ISSN может вернуть другую запись, например прежнюю версию журнала.
             if level.status_code == 200 and level.json().get("id") == journal_id:
                 apply_level(card, level.json())
+        # Если хоть часть карточки — копия, честно показывается самая старая дата.
+        dates = [p.saved_on for p in pages if p.saved_on]
+        card.saved_on = min(dates, key=lambda d: d[6:] + d[3:5] + d[:2]) if dates else None
         return card
 
     def level(self, issn: str) -> Level | None:

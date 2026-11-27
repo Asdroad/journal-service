@@ -119,7 +119,8 @@ def level_text(level) -> str:
 
 
 def card_message(card: Card, vak: VakRecord | None = None) -> str:
-    lines = [
+    lines = [f"🕘 Сайт РЦНИ не отвечает, показаны данные на {card.saved_on}", ""] if card.saved_on else []
+    lines += [
         f"<b>{escape(card.title)}</b>",
         f"ISSN: {', '.join(card.issns) or '—'}",
         "",

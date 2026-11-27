@@ -8,7 +8,7 @@ from journals.matching import LEVEL_WEIGHT, MIN_WORDS, NO_LEVEL_WEIGHT, terms
 from journals.messages import IN_YEAR, card_status
 from journals.references import MAX_LINES, check, split_lines
 from journals.vak import VakList, VakNotLoaded, parse_codes
-from journals.whitelist import SourceUnavailable, WhitelistClient, normalize_issn
+from journals.whitelist import DEFAULT_CACHE, SourceUnavailable, WhitelistClient, normalize_issn
 
 MAX_CODES = 6
 MAX_LEVELS = 10  # за один запрос; страница просит порциями
@@ -19,7 +19,7 @@ def create_app(whitelist: WhitelistClient | None = None, vak: VakList | None = N
     app = Flask(__name__)
     app.config["MAX_CONTENT_LENGTH"] = 1_000_000
     app.json.ensure_ascii = False
-    whitelist = whitelist or WhitelistClient()
+    whitelist = whitelist or WhitelistClient(cache_path=DEFAULT_CACHE)
     vak = vak or VakList()
     app.add_template_filter(card_status)
     app.jinja_env.globals["IN_YEAR"] = IN_YEAR
@@ -131,7 +131,7 @@ def create_app(whitelist: WhitelistClient | None = None, vak: VakList | None = N
                            candidates=[{"id": h.id, "title": h.title, "issn": h.issns}
                                        for h in found.result.hits])
         return jsonify(
-            found=True, id=card.id, title=card.title, issn=card.issns, in_white_list=card.in_list,
+            found=True, saved_on=card.saved_on, id=card.id, title=card.title, issn=card.issns, in_white_list=card.in_list,
             level=card.level, level_year=card.level_year, in_vak=card.in_vak,
             vak_specialties=specialties,
             included=card.included, excluded=card.excluded, notice=card.notice, url=card.url,
