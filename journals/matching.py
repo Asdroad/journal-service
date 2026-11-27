@@ -11,6 +11,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 
 from .sciences import split_science
+from .synonyms import expand
 from .vak import SpecialtyInfo, VakIndex, VakRecord
 
 MIN_WORDS = 4
@@ -86,6 +87,7 @@ class JournalMatch:
     score: float
     codes: list[str] = field(default_factory=list)  # подошедшие специальности
     words: list[str] = field(default_factory=list)  # общие основы с названием журнала
+    reasons: list[str] = field(default_factory=list)  # слова текста, которые сработали сильнее всего
 
 
 @dataclass
@@ -94,6 +96,7 @@ class MatchResult:
     journals: list[JournalMatch]
     known: int  # сколько слов аннотации вообще есть в словаре
     total: int
+    synonyms: list[str] = field(default_factory=list)  # сработавшие ключи словаря синонимов
 
 
 def level_weight(record: VakRecord, levels: dict) -> float:
@@ -152,7 +155,7 @@ class Matcher:
         # Редкость слова уже учтена в словаре специальности; учтённая дважды, она отдавала
         # «минеральные удобрения» минералогии. Параметры подобраны на 300 журналах и проверены
         # на других 400: верная специальность в первой пятёрке у 72%.
-        query = {t: 1 + math.log(n) for t, n in Counter(terms(text)).items()}
+        query = {t: 1 + math.log(n) for t, n in Counter(terms(expand(text)[0])).items()}
         scored = (
             SpecialtyMatch(self._infos[code], sum(w * vector.get(t, 0) for t, w in query.items()))
             for code, vector in self._vectors.items()
@@ -161,8 +164,13 @@ class Matcher:
 
     def match(self, text: str, codes: list[str] = (), science: str | None = None,
               limit: int = TOP) -> MatchResult:
-        query = Counter(terms(text))
+        expanded, synonyms = expand(text)
+        query = Counter(terms(expanded))
         ranked = self.specialties(text)
+        # Для объяснения нужны слова, как их написал автор, а не урезанные основы.
+        spelled = {}
+        for word in re.findall(r"[a-zа-яё]{3,}", text.lower()):
+            spelled.setdefault(stem(word.replace("ё", "е")), word)
         # Квадрат: восьмая по счёту специальность не должна весить почти как первая.
         top = {m.info.code: m.score ** 2 for m in ranked[:8]}
         best = max(top.values(), default=1)
@@ -190,5 +198,20 @@ class Matcher:
             if score > 0:
                 journals.append(JournalMatch(record, score, near[:3], sorted(shared)))
         journals.sort(key=lambda m: (-m.score, m.record.title.casefold()))
+        journals = journals[:limit]
+        for m in journals:
+            m.reasons = self._reasons(query, m, spelled)
         known = sum(t in self._specialty_idf for t in query)
-        return MatchResult(ranked[:5], journals[:limit], known, len(query))
+        return MatchResult(ranked[:5], journals, known, len(query), synonyms)
+
+    def _reasons(self, query: Counter, m: JournalMatch, spelled: dict, limit: int = 5) -> list[str]:
+        weight = {}
+        for t in query:
+            if t not in spelled:
+                continue  # слово пришло из словаря синонимов, автор его не писал
+            score = max((self._vectors[c].get(t, 0) for c in m.codes), default=0)
+            if t in m.words:
+                score += self._title_idf.get(t, 0) / 3
+            if score > 0:
+                weight[spelled[t]] = max(score, weight.get(spelled[t], 0))
+        return sorted(weight, key=lambda w: -weight[w])[:limit]

@@ -139,3 +139,13 @@ def test_bot_dialog(talk):  # noqa: F811
     assert "1.2.2" in answer.text and "International Journal" in answer.text
     # Подставной сайт знает один журнал: ответ дополняется уровнем.
     assert edited and "уровень 4" in edited[-1].text
+
+
+def test_synonym_finds_the_specialty_the_text_never_names(matcher):
+    result = matcher.match("Нейросеть распознаёт лица на фотографиях с высокой точностью, трансформер")
+    assert result.specialties[0].info.code == "1.2.1" and "нейросет" in result.synonyms
+
+
+def test_reasons_are_the_authors_own_words(matcher):
+    best = matcher.match(AI).journals[0]
+    assert best.reasons and all(w in AI.lower() for w in best.reasons)
