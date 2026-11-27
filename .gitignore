@@ -8,6 +8,7 @@ __pycache__/
 data/*
 !data/.gitkeep
 !data/vak.sqlite
+!data/openalex.sqlite
 dist/
 !data/releases/
 node_modules/

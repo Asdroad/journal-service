@@ -1,7 +1,7 @@
 # make run — всё сразу; make help — список команд.
 PY := .venv/bin/python
 
-.PHONY: help setup run web bot test import warm dist
+.PHONY: help setup run web bot test import warm openalex dist
 
 help:
 	@echo "make setup   — окружение и зависимости"
@@ -11,6 +11,7 @@ help:
 	@echo "make test    — тесты"
 	@echo "make import PDF=перечень.pdf — загрузить новый выпуск перечня ВАК"
 	@echo "make warm    — заранее сохранить ответы РЦНИ для показа без сети"
+	@echo "make openalex — дособрать статьи журналов из OpenAlex (~900 в день без ключа)"
 	@echo "make dist    — архив для сдачи в dist/"
 
 $(PY):
@@ -37,6 +38,9 @@ import: $(PY)
 
 warm: $(PY)
 	$(PY) warm_cache.py
+
+openalex: $(PY)
+	$(PY) enrich_openalex.py --limit 900
 
 # Архив собирается из закоммиченного состояния: без .venv, .env и личных данных.
 dist:

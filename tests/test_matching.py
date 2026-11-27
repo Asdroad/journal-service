@@ -156,3 +156,22 @@ def test_reasons_are_shown(lst):
     from journals import messages
     text = messages.match_message(lst.index.matcher.match(AI, limit=3))
     assert "совпали:" in text and len(text) < 4096
+
+
+def test_articles_teach_the_vocabulary(lst):
+    from journals.matching import Matcher
+    # Ни название журнала, ни название специальности не говорят о «гликемии»; статьи — говорят.
+    text = "Гликемический контроль, инсулинорезистентность и гликированный гемоглобин у пациентов"
+    plain = Matcher(lst.index).match(text)
+    taught = Matcher(lst.index, articles={"3333-3333": ["Гликемический контроль при химиотерапии",
+                                                         "Инсулинорезистентность и гликированный гемоглобин"]}).match(text)
+    assert not plain.journals or plain.journals[0].record.title != "Вопросы онкологии"
+    assert taught.specialties[0].info.code == "3.1.6" and taught.journals[0].record.title == "Вопросы онкологии"
+
+
+def test_excluded_journal_takes_its_articles_along(lst):
+    from journals.matching import Matcher
+    text = "Гликемический контроль, инсулинорезистентность и гликированный гемоглобин у пациентов"
+    articles = {"3333-3333": ["Гликемический контроль", "Инсулинорезистентность и гликированный гемоглобин"]}
+    third = next(r for r in lst.index.records if r.issns == ("3333-3333",))
+    assert Matcher(lst.index, exclude=third.id, articles=articles).specialties(text) == []

@@ -443,10 +443,11 @@ class VakIndex:
     @property
     def matcher(self):
         from .matching import Matcher  # matching сам опирается на этот модуль
+        from .openalex import load_titles
 
         # Действующие записи зависят от даты, поэтому словарь живёт один день.
         if self._matcher is None or self._matcher[0] != date.today():
-            self._matcher = (date.today(), Matcher(self))
+            self._matcher = (date.today(), Matcher(self, articles=load_titles()))
         return self._matcher[1]
 
     def names(self, codes: list[str]) -> list[SpecialtyInfo]:
