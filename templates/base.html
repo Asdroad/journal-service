@@ -14,7 +14,7 @@
       <nav class="mt-6 grid grid-cols-2 gap-1 sm:grid-cols-5 rounded-lg bg-muted p-1 text-sm font-medium" aria-label="Разделы">
         {% for key, url, label in [("journal", url_for("index"), "Белый список"), ("vak", url_for("vak_page"), "Перечень ВАК"), ("check", url_for("check_page"), "Проверка списка"), ("match", url_for("match_page"), "Подбор журнала"), ("stats", url_for("stats_page"), "Статистика")] %}
         <a href="{{ url }}" {% if tab == key %}aria-current="page"{% endif %}
-           class="rounded-md flex items-center justify-center px-2 py-2.5 text-center leading-tight {{ 'bg-card text-foreground shadow-sm' if tab == key else 'text-muted-foreground hover:text-foreground' }}">{{ label }}</a>
+           class="{{ 'col-span-2 sm:col-span-1 ' if loop.last else '' }}rounded-md flex items-center justify-center px-2 py-2.5 text-center leading-tight {{ 'bg-card text-foreground shadow-sm' if tab == key else 'text-muted-foreground hover:text-foreground' }}">{{ label }}</a>
         {% endfor %}
       </nav>
     </header>
