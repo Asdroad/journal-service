@@ -127,6 +127,22 @@ def create_app(whitelist: WhitelistClient | None = None, vak: VakList | None = N
                                raw=request.args.get("code", ""), months=request.args.get("months", "6"),
                                releases=[r.index.as_of for r in releases], release=release)
 
+    @app.get("/stats")
+    def stats_page():
+        from journals import stats
+
+        catalog = vak.index
+        codes = parse_codes(request.args.get("code", "1.2.2").strip()[:100]) or ["1.2.2"]
+        level_bars, known, total = stats.levels(catalog, codes, whitelist)
+        sciences = stats.by_science(catalog)
+        years = stats.by_year(catalog)
+        return render_template(
+            "stats.html", tab="stats", catalog=catalog, sciences=sciences, years=years, codes=codes,
+            level_bars=level_bars, known=known, total=total,
+            active=sum(1 for r in catalog.records if r.active()), specialties=len(catalog.directory()),
+            top=max((b.value for b in sciences), default=1), top_year=max((b.value for b in years), default=1),
+            top_level=max((b.value for b in level_bars), default=1))
+
     @app.get("/api/levels")
     def api_levels():
         issns = [normalize_issn(i) for i in request.args.get("issn", "").split(",")]

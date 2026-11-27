@@ -10,3 +10,4 @@ data/*
 !data/vak.sqlite
 dist/
 !data/releases/
+node_modules/

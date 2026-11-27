@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Статистика перечня ВАК{% endblock %}
+{% macro bars(items, top, unit) %}
+{# Ранжированные полосы: одна шкала, значение у конца полосы, подробности по наведению. #}
+<ul class="mt-4 grid gap-2 text-sm">
+  {% for b in items %}
+  <li class="grid grid-cols-[minmax(0,10rem)_1fr] items-center gap-3 sm:grid-cols-[14rem_1fr]" title="{{ b.label }}: {{ b.value }} {{ unit }}">
+    <span class="truncate text-muted-foreground">{{ b.label }}</span>
+    <span class="flex items-center gap-2">
+      <span class="block h-4 rounded-r bg-chart" style="width: {{ '%.1f' | format(100 * b.value / top * 0.85) }}%"></span>
+      <span class="tabular-nums">{{ b.value }}</span>
+    </span>
+  </li>
+  {% endfor %}
+</ul>
+{% endmacro %}
+{% block main %}
+<dl class="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-3">
+  <div class="bg-card p-4"><dt class="text-sm text-muted-foreground">Журналов в перечне</dt><dd class="mt-1 text-2xl font-semibold tabular-nums">{{ active }}</dd></div>
+  <div class="bg-card p-4"><dt class="text-sm text-muted-foreground">Специальностей</dt><dd class="mt-1 text-2xl font-semibold tabular-nums">{{ specialties }}</dd></div>
+  <div class="col-span-2 bg-card p-4 sm:col-span-1"><dt class="text-sm text-muted-foreground">Выпуск</dt><dd class="mt-1 text-2xl font-semibold tabular-nums">{{ catalog.as_of.strftime("%d.%m.%Y") }}</dd></div>
+</dl>
+
+<section class="mt-10">
+  <h2 class="text-lg font-semibold">Журналы по отраслям науки</h2>
+  <p class="mt-1 text-sm text-muted-foreground">Журнал с несколькими отраслями учтён в каждой.</p>
+  {{ bars(sciences, top, "журналов") }}
+</section>
+
+<section class="mt-10">
+  <h2 class="text-lg font-semibold">Сколько журналов было в перечне</h2>
+  <p class="mt-1 text-sm text-muted-foreground">На 1 января каждого года и на дату выпуска. Посчитано по истории текущего файла: журналы, исключённые совсем, в нём не видны, поэтому прошлые годы занижены.</p>
+  <div class="mt-4 overflow-x-auto">
+    <div class="flex h-48 min-w-[28rem] items-end gap-2 border-b border-border pb-px" role="img" aria-label="Число журналов по годам: {% for b in years %}{{ b.label }} — {{ b.value }}{% if not loop.last %}, {% endif %}{% endfor %}">
+      {% for b in years %}
+      <div class="flex h-full flex-1 flex-col items-center justify-end gap-1" title="{{ b.label }}: {{ b.value }} журналов">
+        <span class="text-xs tabular-nums">{{ b.value }}</span>
+        <span class="block w-full max-w-6 rounded-t bg-chart" style="height: {{ '%.1f' | format(80 * b.value / top_year) }}%"></span>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="flex min-w-[28rem] gap-2 pt-1">{% for b in years %}<span class="flex-1 text-center text-xs text-muted-foreground tabular-nums">{{ b.label }}</span>{% endfor %}</div>
+  </div>
+</section>
+
+<section class="mt-10">
+  <form action="{{ url_for('stats_page') }}" class="flex flex-wrap items-end gap-2">
+    <h2 class="mr-auto text-lg font-semibold">Уровни Белого списка, {{ codes | join(" + ") }}</h2>
+    <label class="text-sm"><span class="sr-only">Специальность</span>
+      <input name="code" value="{{ codes | join(' + ') }}" maxlength="100" class="h-10 w-32 rounded-md border border-border bg-card px-3"></label>
+    <button class="h-10 rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted">Показать</button>
+  </form>
+  <p class="mt-1 text-sm text-muted-foreground">Известно для {{ known }} из {{ total }} журналов: берутся только сохранённые ответы РЦНИ. Остальные сохраняет команда <code>make warm {{ codes | join(" ") }}</code>.</p>
+  {% if level_bars %}{{ bars(level_bars, top_level, "журналов") }}{% else %}<p class="mt-4 rounded-lg border border-border bg-card p-5 text-sm">Сохранённых ответов по этой специальности пока нет.</p>{% endif %}
+</section>
+
+<details class="mt-10 text-sm"><summary class="cursor-pointer py-2 font-medium">Те же данные таблицей</summary>
+  <table class="mt-2 w-full text-left">
+    <thead class="text-muted-foreground"><tr><th class="py-2 font-medium">Показатель</th><th class="py-2 text-right font-medium">Журналов</th></tr></thead>
+    <tbody>
+      {% for b in sciences %}<tr class="border-t border-border"><td class="py-1.5">Отрасль: {{ b.label }}</td><td class="py-1.5 text-right tabular-nums">{{ b.value }}</td></tr>{% endfor %}
+      {% for b in years %}<tr class="border-t border-border"><td class="py-1.5">В перечне: {{ b.label }}</td><td class="py-1.5 text-right tabular-nums">{{ b.value }}</td></tr>{% endfor %}
+      {% for b in level_bars %}<tr class="border-t border-border"><td class="py-1.5">Уровень {{ b.label }} ({{ codes | join(" + ") }})</td><td class="py-1.5 text-right tabular-nums">{{ b.value }}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</details>
+{% endblock %}

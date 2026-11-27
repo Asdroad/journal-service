@@ -1,0 +1,11 @@
+{
+  "private": true,
+  "description": "Сборка стилей: npm install один раз, затем npm run css после правки шаблонов",
+  "scripts": {
+    "css": "tailwindcss -i static/app.src.css -o static/app.css --minify"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "4.1.18",
+    "tailwindcss": "4.1.18"
+  }
+}

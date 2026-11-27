@@ -11,8 +11,8 @@
   <div class="mx-auto max-w-3xl px-4 py-8 sm:py-14">
     <header class="mb-8">
       <h1 class="text-2xl font-semibold tracking-tight text-balance sm:text-3xl">Проверка научных журналов</h1>
-      <nav class="mt-6 grid grid-cols-2 gap-1 sm:grid-cols-4 rounded-lg bg-muted p-1 text-sm font-medium" aria-label="Разделы">
-        {% for key, url, label in [("journal", url_for("index"), "Белый список"), ("vak", url_for("vak_page"), "Перечень ВАК"), ("check", url_for("check_page"), "Проверка списка"), ("match", url_for("match_page"), "Подбор журнала")] %}
+      <nav class="mt-6 grid grid-cols-2 gap-1 sm:grid-cols-5 rounded-lg bg-muted p-1 text-sm font-medium" aria-label="Разделы">
+        {% for key, url, label in [("journal", url_for("index"), "Белый список"), ("vak", url_for("vak_page"), "Перечень ВАК"), ("check", url_for("check_page"), "Проверка списка"), ("match", url_for("match_page"), "Подбор журнала"), ("stats", url_for("stats_page"), "Статистика")] %}
         <a href="{{ url }}" {% if tab == key %}aria-current="page"{% endif %}
            class="rounded-md flex items-center justify-center px-2 py-2.5 text-center leading-tight {{ 'bg-card text-foreground shadow-sm' if tab == key else 'text-muted-foreground hover:text-foreground' }}">{{ label }}</a>
         {% endfor %}

@@ -361,6 +361,21 @@ class WhitelistClient:
         apply_level(card, data)
         return Level(card.id, card.level, card.level_year, card.excluded)
 
+    def cached_level(self, issn: str):
+        """Уровень из сохранённого ответа, без сети: Level, None (нет в списке) или "unknown"."""
+        key = f"/api/record-sources/{issn}/level?{sorted({}.items())}"
+        page = (self._cache.get(key) or (None, None))[1]
+        if page is None and self._disk:
+            saved = self._disk.get(key)
+            page = saved[1] if saved else None
+        if page is None:
+            return "unknown"
+        if page.status_code != 200:
+            return None
+        card = Card(0, "", [])
+        apply_level(card, page.json())
+        return Level(page.json().get("id", 0), card.level, card.level_year, card.excluded)
+
     def levels(self, issns: list[str]) -> dict[str, Level | None]:
         """Уровни нескольких журналов. Не ответившие в словарь не попадают: «не узнали» —
         это не «нет в списке»."""
