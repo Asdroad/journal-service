@@ -1,0 +1,149 @@
+"""Обработчики бота через настоящий диспетчер aiogram; вместо Telegram — подставная сессия."""
+
+import asyncio
+from datetime import date, datetime
+
+import pytest
+from aiogram import Bot, Dispatcher
+from aiogram.client.session.base import BaseSession
+from aiogram.types import CallbackQuery, Chat, Document, File, Message, Update, User
+
+import bot as app
+from journals import vak as vak_module
+from journals.whitelist import Level, SearchHit
+from test_extra import ROWS
+from test_interfaces import CARD, FakeWhitelist
+
+USER = User(id=1, is_bot=False, first_name="T")
+CHAT = Chat(id=1, type="private")
+
+
+class FakeTelegram(BaseSession):
+    def __init__(self, file=b""):
+        super().__init__()
+        self.sent, self.file = [], file
+
+    async def make_request(self, bot, method, timeout=None):
+        self.sent.append(method)
+        if type(method).__name__ == "GetFile":
+            return File(file_id="f", file_unique_id="f", file_path="f.txt")
+        if type(method).__name__ in ("SendMessage", "SendDocument", "EditMessageText"):
+            return Message(message_id=2, date=datetime.now(), chat=CHAT).as_(bot)
+        return True
+
+    async def stream_content(self, *args, **kwargs):
+        yield self.file
+
+    async def close(self):
+        pass
+
+
+class Levels(FakeWhitelist):
+    def levels(self, issns):
+        return {"2307-8162": Level(1, 4, 2025, None)}
+
+
+@pytest.fixture
+def talk(tmp_path, monkeypatch):
+    vak_module.save(vak_module.parse_rows(ROWS), date(2026, 11, 2), tmp_path / "v.sqlite")
+    monkeypatch.setattr(app, "vak", vak_module.VakList(tmp_path / "v.sqlite"))
+    monkeypatch.setattr(app, "whitelist", Levels())
+
+    def run(*events, file=b""):
+        async def go():
+            telegram = FakeTelegram(file)
+            bot = Bot("42:TEST", session=telegram)
+            dispatcher = Dispatcher()
+            app.router._parent_router = None  # роутер один на модуль, диспетчер — на тест
+            dispatcher.include_router(app.router)
+            for n, event in enumerate(events, 1):
+                if isinstance(event, str) and event.startswith("@"):
+                    message = Message(message_id=1, date=datetime.now(), chat=CHAT, text="x")
+                    update = Update(update_id=n, callback_query=CallbackQuery(
+                        id="1", from_user=USER, chat_instance="1", data=event[1:], message=message))
+                else:
+                    body = {"document": event} if isinstance(event, Document) else {"text": event}
+                    update = Update(update_id=n, message=Message(
+                        message_id=1, date=datetime.now(), chat=CHAT, from_user=USER, **body))
+                await dispatcher.feed_update(bot, update)
+            return telegram.sent
+
+        sent = asyncio.run(go())
+        return [m for m in sent if type(m).__name__ in ("SendMessage", "EditMessageText", "SendDocument")]
+
+    return run
+
+
+def doc(size=100):
+    return Document(file_id="f", file_unique_id="f", file_name="r.txt", file_size=size)
+
+
+def test_start(talk):
+    message, = talk("/start")
+    assert "/check" in message.text and message.reply_markup
+
+
+def test_code_is_recognized_without_a_mode(talk):
+    message, = talk("1.2.2")
+    assert "Журналов: 2" in message.text and "2307-8162" in message.text
+
+
+def test_asks_for_code_then_answers(talk):
+    ask, bad, good = talk(app.BTN_CODE, "абв", "1.2.2 + 2.3.5")
+    assert "Введите код" in ask.text and "Не похоже" in bad.text and "Журналов: 1" in good.text
+
+
+def test_words_then_button(talk):
+    _, found, hits = talk("/code", "математического моделирования", "@n:1.2.2")
+    assert "1.2.2" in found.text and found.reply_markup and "Журналов: 2" in hits.text
+
+
+def test_levels_button(talk):
+    message, = talk("@l:1.2.2:1")
+    assert "уровень 4" in message.text and "БС не ответил" in message.text
+
+
+def test_csv_button(talk):
+    message, = talk("@c:1.2.2+2.3.5")
+    assert message.document.filename == "vak_1.2.2_2.3.5.csv"
+
+
+def test_journal_card_with_specialties(talk, monkeypatch):
+    monkeypatch.setattr(app, "whitelist", Levels(card=CARD))
+    message, = talk("что угодно")
+    assert "Входит в Белый список" in message.text and "Специальности ВАК (2)" in message.text
+
+
+def test_choice_then_card(talk, monkeypatch):
+    monkeypatch.setattr(app, "whitelist", Levels(hits=[SearchHit(7, "Журнал", (), "")]))
+    message, = talk("журн")
+    assert message.reply_markup.inline_keyboard[0][0].callback_data == "j:7"
+
+
+def test_dead_site(talk, monkeypatch):
+    monkeypatch.setattr(app, "whitelist", Levels(down=True))
+    known, unknown = talk("2307-8162", "чего нет")
+    assert "Специальности ВАК" in known.text and "не отвечает" in known.text
+    assert "не отвечает" in unknown.text and "не найден" not in unknown.text
+
+
+def test_references_as_text(talk):
+    _, summary, file = talk("/check", "А // Экономика. 2020. № 1\nБ // Чего нет. 2020")
+    assert "Проверено строк: 2" in summary.text and "Найдено в перечне ВАК: 1" in summary.text
+    assert file.document.filename == "check.csv"
+
+
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig", "cp1251"])
+def test_references_as_file(talk, encoding):
+    summary, _ = talk(doc(), file="А // Экономика. 2020. № 1".encode(encoding))
+    assert "Найдено в перечне ВАК: 1" in summary.text
+
+
+def test_bad_files(talk):
+    assert "слишком большой" in talk(doc(size=10**7))[0].text
+    assert "обычный .txt" in talk(doc(), file=b"PK\x03\x04\x00\x00")[0].text
+
+
+def test_menu_button_leaves_unfinished_mode(talk):
+    _, second, _ = talk("/check", app.BTN_CODE, "1.2.2")
+    assert "Введите код" in second.text

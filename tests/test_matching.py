@@ -1,0 +1,141 @@
+from datetime import date
+
+import pytest
+
+from journals import vak
+from journals.matching import MIN_WORDS, NO_LEVEL_WEIGHT, level_weight, stem, terms
+from journals.whitelist import Level
+from test_interfaces import FakeWhitelist
+from test_bot import talk  # noqa: F401  (фикстура)
+from web import create_app
+
+ROWS = [
+    ["1.", "Искусственный интеллект и нейронные сети", "1111-1111", "1.2.1. Искусственный интеллект и машинное обучение (технические науки)", "с 01.02.2022"],
+    ["2.", "Вестник университета", "2222-2222", "1.2.1. Искусственный интеллект и машинное обучение (технические науки),\n3.1.6. Онкология, лучевая терапия (медицинские науки),\n5.2.4. Финансы (экономические науки),\n5.1.4. Уголовно-правовые науки (юридические науки)", "с 01.02.2022"],
+    ["3.", "Вопросы онкологии", "3333-3333", "3.1.6. Онкология, лучевая терапия (медицинские науки)", "с 01.02.2022"],
+    ["4.", "Финансы и кредит", "4444-4444", "5.2.4. Финансы (экономические науки)", "с 01.02.2022"],
+    ["5.", "Нейронные сети: прежний", "5555-5555", "1.2.1. Искусственный интеллект и машинное обучение (технические науки)", "с 01.02.2022\nпо 01.01.2024"],
+    ["6.", "Минералогия", "6666-6666", "1.6.4. Минералогия, кристаллография (геолого-минералогические науки)", "с 01.02.2022"],
+]
+AI = "Предложена архитектура нейронной сети. Глубокое машинное обучение для задач искусственного интеллекта."
+
+
+@pytest.fixture
+def lst(tmp_path):
+    vak.save(vak.parse_rows(ROWS), date(2026, 11, 2), tmp_path / "v.sqlite")
+    return vak.VakList(tmp_path / "v.sqlite")
+
+
+@pytest.fixture
+def matcher(lst):
+    return lst.index.matcher
+
+
+def names(result):
+    return [m.record.title for m in result.journals]
+
+
+@pytest.mark.parametrize("a, b", [
+    ("нейронной", "нейронные"), ("онкологии", "онкология"), ("физика", "физический"),
+    ("экономический", "экономика"), ("моделирования", "моделирование"), ("правовой", "право"),
+])
+def test_word_forms_share_a_stem(a, b):
+    assert stem(a) == stem(b)
+
+
+@pytest.mark.parametrize("a, b", [
+    ("искусственного", "искусство"), ("искусственный", "искусствоведение"), ("минеральные", "минералогия"),
+])
+def test_lookalike_words_do_not_share_a_stem(a, b):
+    assert stem(a) != stem(b)
+
+
+def test_one_word_title_is_not_a_perfect_match(tmp_path):
+    # «Минералогия» совпадала с любым упоминанием минералов на все сто процентов.
+    other = "5.2.4. Финансы (экономические науки),\n5.1.4. Уголовное право (юридические науки),\n5.6.1. История (исторические науки)"
+    rows = [["1.", "Кристаллы", "1111-1111", other, "с 01.02.2022"],
+            ["2.", "Вестник", "2222-2222", "3.1.6. Онкология, лучевая терапия (медицинские науки),\n" + other, "с 01.02.2022"]]
+    vak.save(vak.parse_rows(rows), date(2026, 11, 2), tmp_path / "x.sqlite")
+    result = vak.VakList(tmp_path / "x.sqlite").index.matcher.match("Лучевая терапия, онкология, кристаллы")
+    assert names(result)[0] == "Вестник"
+
+
+def test_boilerplate_of_abstracts_is_ignored():
+    assert terms("В статье рассмотрены методы исследования и получены результаты") == []
+
+
+def test_topic_wins(matcher):
+    result = matcher.match(AI)
+    assert result.specialties[0].info.code == "1.2.1"
+    assert names(result)[0] == "Искусственный интеллект и нейронные сети"
+
+
+def test_focused_journal_is_above_multidisciplinary(matcher):
+    order = names(matcher.match("Лучевая терапия злокачественных опухолей, онкология, выживаемость больных"))
+    assert order.index("Вопросы онкологии") < order.index("Вестник университета")
+
+
+def test_expired_journal_is_never_offered(matcher):
+    assert "Нейронные сети: прежний" not in names(matcher.match(AI))
+
+
+def test_code_is_a_hard_filter(matcher):
+    assert names(matcher.match(AI, ["5.2.4"])) == ["Вестник университета"]
+    assert matcher.match(AI, ["9.9.9"]).journals == []
+
+
+def test_science_filter(matcher):
+    assert "Вопросы онкологии" not in names(matcher.match("онкология финансы лучевая терапия", science="экономические"))
+
+
+def test_unknown_words_give_nothing_instead_of_noise(matcher):
+    result = matcher.match("абракадабра фыва йцукен бармаглот")
+    assert result.journals == [] and result.known == 0 and result.total == 4
+
+
+def test_reason_is_given(matcher):
+    best = matcher.match(AI).journals[0]
+    assert best.codes == ["1.2.1"] and stem("нейронной") in best.words
+
+
+def test_matcher_is_built_once(lst):
+    assert lst.index.matcher is lst.index.matcher
+
+
+def test_level_shifts_but_unknown_does_not(lst):
+    record = lst.index.records[0]
+    assert level_weight(record, {}) == 1.0
+    assert level_weight(record, {"1111-1111": None}) == NO_LEVEL_WEIGHT
+    assert level_weight(record, {"1111-1111": Level(1, 1, 2023, "11.07.2024")}) == NO_LEVEL_WEIGHT
+    assert level_weight(record, {"1111-1111": Level(1, 1, 2025, None)}) > 1
+
+
+def page(lst, **form):
+    return create_app(FakeWhitelist(), lst).test_client().post("/match", data=form).text
+
+
+def test_web_page(lst):
+    text = page(lst, text=AI)
+    assert "Искусственный интеллект и нейронные сети" in text and "data-weights" in text
+    assert "мало слов" in page(lst, text="короткий текст")
+    assert "Не удалось определить" in page(lst, text="абракадабра фыва йцукен бармаглот")
+    assert "не распознан" in page(lst, text=AI, code="абв")
+    assert "<script>x" not in page(lst, text=AI + "<script>x</script>")
+
+
+def test_web_text_is_not_accepted_in_url(lst):
+    client = create_app(FakeWhitelist(), lst).test_client()
+    assert "Подходящие журналы" not in client.get("/match", query_string={"text": AI}).text
+
+
+def test_web_without_list(tmp_path):
+    client = create_app(FakeWhitelist(), vak.VakList(tmp_path / "no.sqlite")).test_client()
+    assert client.get("/match").status_code == 503
+
+
+def test_bot_dialog(talk):  # noqa: F811
+    ask, short, answer, *edited = talk("/match", "два слова", "Математическое моделирование, численные методы решения уравнений, программное обеспечение")
+    assert "аннотацию" in ask.text and "мало слов" in short.text
+    assert "1.2.2" in answer.text and "International Journal" in answer.text
+    # Подставной сайт знает один журнал: ответ дополняется уровнем.
+    assert edited and "уровень 4" in edited[-1].text

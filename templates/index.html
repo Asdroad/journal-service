@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block main %}
+<form action="{{ url_for('index') }}" class="flex flex-col gap-2 sm:flex-row sm:items-end">
+  <label class="flex-1 text-sm font-medium">Название журнала или ISSN
+    <input name="q" value="{{ query }}" required maxlength="300" autocomplete="off" placeholder="Например, 2307-8162"
+      class="mt-2 h-11 w-full rounded-md border border-border bg-card px-3 text-base font-normal placeholder:text-muted-foreground">
+  </label>
+  <button class="inline-flex h-11 items-center justify-center gap-2 rounded-md bg-primary px-5 font-medium text-primary-foreground hover:opacity-90">{{ icon("search") }}Проверить</button>
+</form>
+
+<div class="mt-8" aria-live="polite">
+{% if source_down %}
+  <p class="flex gap-3 rounded-lg border border-border bg-card p-5 text-warn">{{ icon("alert") }}<span>Сайт Белого списка сейчас не отвечает. Попробуйте через минуту.{% if vak %} Ниже данные перечня ВАК: они хранятся локально.{% endif %}</span></p>
+{% elif card %}
+  <article class="rounded-lg border border-border bg-card p-5 sm:p-7">
+    <p class="flex items-center gap-2 font-medium {{ 'text-good' if card.in_list else 'text-bad' }}">{{ icon("check" if card.in_list else "x") }}{{ card | card_status }}</p>
+    <h2 class="mt-3 text-xl font-semibold text-balance">{{ card.title }}</h2>
+    <p class="mt-1 text-muted-foreground tabular-nums">ISSN {{ card.issns | join(", ") or "—" }}</p>
+
+    <dl class="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-border bg-border sm:grid-cols-3">
+      <div class="bg-card p-4">
+        <dt class="text-sm text-muted-foreground">{{ "Уровень" if card.in_list else "Прежний уровень" }}</dt>
+        <dd class="mt-1 text-2xl font-semibold">{{ card.level or "—" }}</dd>
+        {% if card.level %}<dd class="text-sm text-muted-foreground">список {{ card.level_year }}</dd>{% endif %}
+      </div>
+      <div class="bg-card p-4">
+        <dt class="text-sm text-muted-foreground">Квартиль</dt>
+        {% for q in card.best_quartiles %}<dd class="mt-1"><span class="text-2xl font-semibold">{{ q.value }}</span> <span class="text-sm text-muted-foreground">{{ q.source }}, {{ q.year }}</span></dd>
+        {% else %}<dd class="mt-1 text-2xl font-semibold">—</dd><dd class="text-sm text-muted-foreground">не присвоен</dd>{% endfor %}
+      </div>
+      <div class="col-span-2 bg-card p-4 sm:col-span-1">
+        <dt class="text-sm text-muted-foreground">Перечень ВАК</dt>
+        {% if vak %}{% set n = vak.active() | map(attribute="code") | unique | list | length %}<dd class="mt-1 text-2xl font-semibold">{{ "Да" if n else "Нет" }}</dd>
+        <dd class="text-sm text-muted-foreground">{{ "специальностей: %d" | format(n) if n else "все записи истекли" }}</dd>
+        {% else %}<dd class="mt-1 text-2xl font-semibold">{{ "Да" if card.in_vak else "Нет" }}</dd>
+        <dd class="text-sm text-muted-foreground">по данным РЦНИ</dd>{% endif %}
+      </div>
+    </dl>
+
+    {% if card.notice %}<p class="mt-5 flex gap-3 rounded-md bg-muted p-4 text-sm text-warn">{{ icon("alert") }}<span>{{ card.notice }}</span></p>{% endif %}
+
+    <dl class="mt-6 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[9rem_1fr]">
+      {% for label, value in [("Дата включения", card.included), ("Дата исключения", card.excluded), ("Страна", card.countries), ("Язык", card.languages), ("Базы", card.indexes | join(", "))] if value %}
+      <dt class="text-muted-foreground">{{ label }}</dt><dd class="mb-2 sm:mb-0">{{ value }}</dd>
+      {% endfor %}
+    </dl>
+
+    {% if card.latest_quartiles %}
+    <details class="mt-6 text-sm"><summary class="cursor-pointer py-2 font-medium">Квартили по областям</summary>
+      <table class="mt-2 w-full text-left">
+        <thead class="text-muted-foreground"><tr><th class="py-2 pr-3 font-medium">Область</th><th class="py-2 pr-3 font-medium">База</th><th class="py-2 font-medium">Квартиль</th></tr></thead>
+        <tbody>{% for q in card.latest_quartiles %}<tr class="border-t border-border"><td class="py-2 pr-3">{{ q.category }}</td><td class="py-2 pr-3">{{ q.source }} {{ q.year }}</td><td class="py-2">{{ q.value }}</td></tr>{% endfor %}</tbody>
+      </table>
+    </details>
+    {% endif %}
+    <a class="mt-5 inline-flex items-center gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline" href="{{ card.url }}">{{ icon("external", "size-4") }}Карточка на сайте РЦНИ</a>
+  </article>
+{% elif result and result.hits %}
+  <p class="text-sm text-muted-foreground">Точного совпадения нет. Выберите журнал{% if result.total > result.hits | length %} (показаны {{ result.hits | length }} из {{ result.total }}, уточните название){% endif %}:</p>
+  <ul class="mt-3 divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
+    {% for hit in result.hits %}
+    <li><a class="block px-5 py-4 hover:bg-muted" href="{{ url_for('journal', journal_id=hit.id) }}"><span class="font-medium">{{ hit.title }}</span>
+      <span class="mt-1 block text-sm text-muted-foreground tabular-nums">ISSN {{ hit.issns | join(", ") or "—" }}</span></a></li>
+    {% endfor %}
+  </ul>
+{% elif result %}
+  <div class="rounded-lg border border-border bg-card p-5 sm:p-7">
+    <p class="flex items-center gap-2 font-medium text-bad">{{ icon("x") }}В Белом списке не найден</p>
+    <p class="mt-2 text-muted-foreground">Запрос «{{ query }}». Проверьте написание или введите ISSN: он надёжнее названия.</p>
+  </div>
+{% endif %}
+{% if vak and (card or source_down or (result and not result.hits)) %}{% include "_vak_record.html" %}{% endif %}
+</div>
+{% endblock %}

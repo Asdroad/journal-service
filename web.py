@@ -1,0 +1,162 @@
+"""Веб-сервис: python web.py → http://127.0.0.1:5050"""
+
+from flask import Flask, Response, abort, jsonify, render_template, request
+
+from journals import passport
+from journals.export import check_csv, vak_csv
+from journals.matching import LEVEL_WEIGHT, MIN_WORDS, NO_LEVEL_WEIGHT, terms
+from journals.messages import IN_YEAR, card_status
+from journals.references import MAX_LINES, check, split_lines
+from journals.vak import VakList, VakNotLoaded, parse_codes
+from journals.whitelist import SourceUnavailable, WhitelistClient, normalize_issn
+
+MAX_CODES = 6
+MAX_LEVELS = 10  # за один запрос; страница просит порциями
+MAX_TEXT = 100_000
+
+
+def create_app(whitelist: WhitelistClient | None = None, vak: VakList | None = None) -> Flask:
+    app = Flask(__name__)
+    app.config["MAX_CONTENT_LENGTH"] = 1_000_000
+    app.json.ensure_ascii = False
+    whitelist = whitelist or WhitelistClient()
+    vak = vak or VakList()
+    app.add_template_filter(card_status)
+    app.jinja_env.globals["IN_YEAR"] = IN_YEAR
+
+    @app.errorhandler(SourceUnavailable)
+    def unavailable(error):
+        if request.path.startswith("/api/"):
+            return jsonify(error=str(error)), 503
+        return render_template("index.html", tab="journal", query="", source_down=True), 503
+
+    @app.errorhandler(VakNotLoaded)
+    def not_loaded(error):
+        if request.path.startswith("/api/"):
+            return jsonify(error="перечень ВАК не загружен"), 503
+        return render_template("vak.html", tab="vak", loaded=False, raw="", codes=[]), 503
+
+    @app.get("/")
+    def index():
+        query = request.args.get("q", "").strip()[:300]
+        found = passport.build(whitelist, vak, query) if query else passport.Passport()
+        page = render_template("index.html", tab="journal", query=query, card=found.card,
+                               result=found.result, vak=found.vak, source_down=found.source_down)
+        return page, 503 if found.source_down and not found.vak else 200
+
+    @app.get("/journal/<int:journal_id>")
+    def journal(journal_id):
+        found = passport.for_card(whitelist, vak, journal_id) or abort(404)
+        return render_template("index.html", tab="journal", query="", card=found.card, vak=found.vak)
+
+    def selection():
+        """Коды и отрасль из запроса, уже проверенные по перечню."""
+        codes = parse_codes(request.args.get("code", "").strip()[:100])[:MAX_CODES]
+        sciences = vak.index.sciences(codes) if codes else []
+        science = request.args.get("science", "")
+        return codes, sciences, science if science in sciences else None
+
+    @app.get("/vak")
+    def vak_page():
+        raw = request.args.get("code", "").strip()[:100]
+        if not vak.loaded:
+            return render_template("vak.html", tab="vak", loaded=False, raw=raw, codes=[])
+        codes, sciences, science = selection()
+        catalog = vak.index
+        return render_template(
+            "vak.html", tab="vak", loaded=True, raw=raw, codes=codes, sciences=sciences,
+            science=science, as_of=catalog.as_of, total=len(catalog.records),
+            directory=catalog.directory(), names=catalog.names(codes),
+            hits=catalog.by_codes(codes, science) if codes else [],
+            found=catalog.find_specialties(raw) if raw and not codes else [])
+
+    @app.get("/vak.csv")
+    def vak_download():
+        codes, _, science = selection()
+        if not codes:
+            abort(400)
+        name = "_".join(codes)
+        return Response(vak_csv(vak.index.by_codes(codes, science)), mimetype="text/csv",
+                        headers={"Content-Disposition": f'attachment; filename="vak_{name}.csv"'})
+
+    @app.route("/check", methods=["GET", "POST"])
+    def check_page():
+        text = request.form.get("text", "")[:MAX_TEXT]
+        raw = request.form.get("code", "").strip()[:100]
+        codes = parse_codes(raw)
+        rows = check(text, vak.index, codes) if text.strip() else None
+        if rows and request.form.get("as") == "csv":
+            return Response(check_csv(rows), mimetype="text/csv",
+                            headers={"Content-Disposition": 'attachment; filename="check.csv"'})
+        return render_template("check.html", tab="check", text=text, raw=raw, codes=codes, rows=rows,
+                               bad_code=bool(raw and not codes), as_of=vak.index.as_of,
+                               cut=max(0, len(split_lines(text)) - MAX_LINES), limit=MAX_LINES)
+
+    @app.route("/match", methods=["GET", "POST"])
+    def match_page():
+        # POST, чтобы неопубликованный текст не оседал в истории браузера и журналах сервера.
+        text = request.form.get("text", "")[:MAX_TEXT]
+        raw = request.form.get("code", "").strip()[:100]
+        codes = parse_codes(raw)
+        short = bool(text.strip()) and len(set(terms(text))) < MIN_WORDS
+        result = vak.index.matcher.match(text, codes) if text.strip() and not short else None
+        return render_template(
+            "match.html", tab="match", text=text, raw=raw, codes=codes, short=short, result=result,
+            bad_code=bool(raw and not codes), directory=vak.index.directory(),
+            weights={**{str(k): v for k, v in LEVEL_WEIGHT.items()}, "none": NO_LEVEL_WEIGHT})
+
+    @app.get("/api/levels")
+    def api_levels():
+        issns = [normalize_issn(i) for i in request.args.get("issn", "").split(",")]
+        issns = list(dict.fromkeys(i for i in issns if i))[:MAX_LEVELS]
+        if not issns:
+            return jsonify(error="нужен параметр issn"), 400
+        return jsonify({
+            issn: level and {"id": level.id, "level": level.level, "year": level.year,
+                             "excluded": level.excluded}
+            for issn, level in whitelist.levels(issns).items()})
+
+    @app.get("/api/journal")
+    def api_journal():
+        query = request.args.get("q", "").strip()[:300]
+        if not query:
+            return jsonify(error="нужен параметр q"), 400
+        found = passport.build(whitelist, vak, query)
+        specialties = sorted({s.code for s in found.vak.active()}) if found.vak else None
+        if found.source_down:
+            return jsonify(error="сайт Белого списка не отвечает", vak_specialties=specialties), 503
+        card = found.card
+        if card is None:
+            return jsonify(found=False, total=found.result.total, vak_specialties=specialties,
+                           candidates=[{"id": h.id, "title": h.title, "issn": h.issns}
+                                       for h in found.result.hits])
+        return jsonify(
+            found=True, id=card.id, title=card.title, issn=card.issns, in_white_list=card.in_list,
+            level=card.level, level_year=card.level_year, in_vak=card.in_vak,
+            vak_specialties=specialties,
+            included=card.included, excluded=card.excluded, notice=card.notice, url=card.url,
+            quartiles=[{"source": q.source, "category": q.category, "year": q.year,
+                        "value": q.value} for q in card.latest_quartiles])
+
+    @app.get("/api/vak")
+    def api_vak():
+        codes, _, science = selection()
+        if not codes:
+            return jsonify(error="нужен параметр code вида 1.2.2"), 400
+        hits = vak.index.by_codes(codes, science)
+        return jsonify(code="+".join(codes), science=science, as_of=vak.index.as_of.isoformat(),
+                       total=len(hits), journals=[{"title": h.title, "issn": h.issns} for h in hits])
+
+    @app.get("/api/specialties")
+    def api_specialties():
+        query = request.args.get("q", "").strip()[:200]
+        catalog = vak.index
+        found = catalog.find_specialties(query) if query else catalog.directory()
+        return jsonify([{"code": i.code, "name": i.name, "journals": i.journals} for i in found])
+
+    return app
+
+
+if __name__ == "__main__":
+    # 5050, а не 5000: на macOS порт 5000 занят AirPlay.
+    create_app().run(port=5050)
