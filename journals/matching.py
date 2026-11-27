@@ -11,7 +11,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 
 from .sciences import split_science
-from .synonyms import expand
+from .synonyms import SYNONYMS, expand, triggers
 from .vak import SpecialtyInfo, VakIndex, VakRecord
 
 MIN_WORDS = 4
@@ -87,7 +87,8 @@ class JournalMatch:
     score: float
     codes: list[str] = field(default_factory=list)  # подошедшие специальности
     words: list[str] = field(default_factory=list)  # общие основы с названием журнала
-    reasons: list[str] = field(default_factory=list)  # слова текста, которые сработали сильнее всего
+    reasons: list[str] = field(default_factory=list)  # слова текста, свойственные именно этому журналу
+    theme: list[str] = field(default_factory=list)  # иначе — слова, общие для его специальностей
 
 
 @dataclass
@@ -121,6 +122,8 @@ class Matcher:
         self._index = index
         self._infos = {i.code: i for i in index.directory()}
         self._active, self._titles = {}, {}
+        # Чем журнал отличается от соседей по специальности: в скольких его статьях есть слово.
+        self._own: dict[int, tuple[Counter, int]] = {}
         docs = {
             code: Counter({t: self.NAME_WEIGHT for t in set(terms(info.name))})
             for code, info in self._infos.items()
@@ -136,6 +139,8 @@ class Matcher:
             # Многопрофильный «Вестник» мало говорит о каждой своей специальности.
             share = 1 / math.sqrt(len(codes))
             texts = [Counter(terms(t)) for i in record.issns for t in (articles or {}).get(i, [])]
+            if texts:
+                self._own[record.id] = (Counter(t for text in texts for t in text), len(texts))
             for code in codes:
                 for term in self._titles[record.id]:
                     docs[code][term] += share
@@ -180,6 +185,10 @@ class Matcher:
         spelled = {}
         for word in re.findall(r"[a-zа-яё]{3,}", text.lower()):
             spelled.setdefault(stem(word.replace("ё", "е")), word)
+        # Слово, пришедшее из синонимов, объясняется словом автора: «урожайность → земледелие».
+        for key, original in triggers(text).items():
+            for added in re.findall(r"[a-zа-я]{3,}", SYNONYMS[key]):
+                spelled.setdefault(stem(added), f"{original} → {added}")
         # Квадрат: восьмая по счёту специальность не должна весить почти как первая.
         top = {m.info.code: m.score ** 2 for m in ranked[:8]}
         best = max(top.values(), default=1)
@@ -208,19 +217,56 @@ class Matcher:
                 journals.append(JournalMatch(record, score, near[:3], sorted(shared)))
         journals.sort(key=lambda m: (-m.score, m.record.title.casefold()))
         journals = journals[:limit]
+        # Сумма по выдаче: в _reasons из неё вычитается сам журнал, и он сравнивается с остальными.
+        mean = {t: (sum(self._presence(m, t) for m in journals), len(journals)) for t in query}
         for m in journals:
-            m.reasons = self._reasons(query, m, spelled)
+            m.reasons = self._reasons(query, m, spelled, mean)
         known = sum(t in self._specialty_idf for t in query)
         return MatchResult(ranked[:5], journals, known, len(query), synonyms)
 
-    def _reasons(self, query: Counter, m: JournalMatch, spelled: dict, limit: int = 5) -> list[str]:
-        weight = {}
+    def _presence(self, m: JournalMatch, term: str) -> float:
+        """Насколько слово свойственно журналу: в названии — полностью, иначе доля его статей."""
+        if term in m.words:
+            return 1.0
+        counts, total = self._own.get(m.record.id, (Counter(), 1))
+        return counts[term] / total
+
+    def _reasons(self, query: Counter, m: JournalMatch, spelled: dict, mean: dict[str, tuple[float, int]],
+                 limit: int = 5) -> list[str]:
+        """Сначала слова, которые у этого журнала встречаются чаще, чем у остальных в выдаче,
+        потом общие слова его специальностей. Иначе у соседей по теме причины совпадали."""
+        own, common = {}, {}
         for t in query:
             if t not in spelled:
-                continue  # слово пришло из словаря синонимов, автор его не писал
+                continue
+            word = spelled[t]
+            here = self._presence(m, t)
+            total, count = mean.get(t, (here, 1))
+            others = (total - here) / (count - 1) if count > 1 else 0
+            lead = (here - others) * self._specialty_idf.get(t, 0)
+            if lead > 0:
+                own[word] = max(lead, own.get(word, 0))
+                continue
             score = max((self._vectors[c].get(t, 0) for c in m.codes), default=0)
-            if t in m.words:
-                score += self._title_idf.get(t, 0) / 3
-            if score > 0:
-                weight[spelled[t]] = max(score, weight.get(spelled[t], 0))
-        return sorted(weight, key=lambda w: -weight[w])[:limit]
+            if score > 0 and "→" not in word:
+                common[word] = max(score, common.get(word, 0))
+        m.theme = [w for w in sorted(common, key=lambda w: -common[w]) if w not in own][:3]
+        # «нейросеть → искусственный» и «нейросеть → интеллект» — одна причина, а не две.
+        merged: dict[str, tuple[float, list[str]]] = {}
+        for word, score in own.items():
+            left, _, right = word.partition(" → ")
+            best, parts = merged.get(left, (0.0, []))
+            merged[left] = (max(best, score), parts + [right] if right else parts)
+        reasons = sorted(merged, key=lambda w: -merged[w][0])
+        return [f"{w} → {' '.join(self._in_order(merged[w][1], spelled))}" if merged[w][1] else w
+                for w in reasons][:limit]
+
+    @staticmethod
+    def _in_order(parts: list[str], spelled: dict) -> list[str]:
+        """Слова синонима в том порядке, в каком они записаны в словаре: «искусственный интеллект»."""
+        order = {}
+        for value in spelled.values():
+            left, _, right = value.partition(" → ")
+            if right:
+                order.setdefault(right, len(order))
+        return sorted(dict.fromkeys(parts), key=lambda p: order.get(p, 0))

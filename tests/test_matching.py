@@ -152,10 +152,11 @@ def test_reasons_are_the_authors_own_words(matcher):
 
 
 def test_reasons_are_shown(lst):
-    assert "Сработали слова:" in page(lst, text=AI)
+    html = page(lst, text=AI)
+    assert "Ближе других по словам:" in html or "Совпала тема специальности:" in html
     from journals import messages
     text = messages.match_message(lst.index.matcher.match(AI, limit=3))
-    assert "совпали:" in text and len(text) < 4096
+    assert ("ближе других:" in text or "тема специальности:" in text) and len(text) < 4096
 
 
 def test_articles_teach_the_vocabulary(lst):
@@ -175,3 +176,51 @@ def test_excluded_journal_takes_its_articles_along(lst):
     articles = {"3333-3333": ["Гликемический контроль", "Инсулинорезистентность и гликированный гемоглобин"]}
     third = next(r for r in lst.index.records if r.issns == ("3333-3333",))
     assert Matcher(lst.index, exclude=third.id, articles=articles).specialties(text) == []
+
+
+def test_neighbours_get_their_own_reasons(tmp_path):
+    from journals.matching import Matcher
+    code = "2.3.6. Методы и системы защиты информации, информационная безопасность (технические науки)"
+    rows = [["1.", "Безопасность систем", "1111-1111", code, "с 01.02.2022"],
+            ["2.", "Защита сетей", "2222-2222", code, "с 01.02.2022"],
+            # При одной специальности на весь словарь редкость любого слова равна нулю.
+            ["3.", "Вопросы онкологии", "3333-3333", "3.1.6. Онкология (медицинские науки)", "с 01.02.2022"]]
+    vak.save(vak.parse_rows(rows), date(2026, 11, 2), tmp_path / "r.sqlite")
+    articles = {"1111-1111": ["Криптографические протоколы и шифрование данных", "Защита информации в сетях"],
+                "2222-2222": ["Обнаружение вторжений в корпоративных сетях", "Защита информации в сетях"]}
+    matcher = Matcher(vak.VakList(tmp_path / "r.sqlite").index, articles=articles)
+    result = matcher.match("Шифрование данных и обнаружение вторжений: защита информации в корпоративных сетях")
+    reasons = {m.record.title: m.reasons for m in result.journals}
+    # Общая специальность у журналов одна, а причины должны говорить, чем каждый ближе.
+    assert reasons["Безопасность систем"][0].split(" → ")[0] in ("шифрование", "данных")
+    assert reasons["Защита сетей"][0].split(" → ")[0] in ("обнаружение", "вторжений", "корпоративных", "сетях")
+    assert reasons["Безопасность систем"] != reasons["Защита сетей"]
+
+
+def test_title_found_through_synonym_is_explained_by_authors_word(tmp_path):
+    from journals.matching import Matcher
+    rows = [["1.", "Земледелие", "1111-1111", "4.1.1. Общее земледелие и растениеводство (сельскохозяйственные науки)", "с 01.02.2022"],
+            ["2.", "Вопросы онкологии", "3333-3333", "3.1.6. Онкология (медицинские науки)", "с 01.02.2022"]]
+    vak.save(vak.parse_rows(rows), date(2026, 11, 2), tmp_path / "s.sqlite")
+    best = Matcher(vak.VakList(tmp_path / "s.sqlite").index).match("Урожайность озимых в засушливый год").journals[0]
+    assert best.record.title == "Земледелие" and best.reasons == ["урожайность → земледелие"]
+
+
+def test_journal_without_own_words_says_so_instead_of_repeating_neighbours(tmp_path):
+    from journals.matching import Matcher
+    code = "2.3.6. Методы и системы защиты информации, информационная безопасность (технические науки)"
+    rows = [["1.", "Вестник А", "1111-1111", code, "с 01.02.2022"], ["2.", "Вестник Б", "2222-2222", code, "с 01.02.2022"],
+            ["3.", "Вопросы онкологии", "3333-3333", "3.1.6. Онкология (медицинские науки)", "с 01.02.2022"]]
+    vak.save(vak.parse_rows(rows), date(2026, 11, 2), tmp_path / "t.sqlite")
+    result = Matcher(vak.VakList(tmp_path / "t.sqlite").index).match("Методы защиты информации в системах")
+    for m in result.journals:
+        assert m.reasons == [] and m.theme == ["защиты", "информации"][: len(m.theme)] and m.theme
+
+
+def test_one_synonym_is_one_reason(tmp_path):
+    from journals.matching import Matcher
+    rows = [["1.", "Искусственный интеллект", "1111-1111", "1.2.1. Искусственный интеллект и машинное обучение (технические науки)", "с 01.02.2022"],
+            ["2.", "Вопросы онкологии", "3333-3333", "3.1.6. Онкология (медицинские науки)", "с 01.02.2022"]]
+    vak.save(vak.parse_rows(rows), date(2026, 11, 2), tmp_path / "n.sqlite")
+    best = Matcher(vak.VakList(tmp_path / "n.sqlite").index).match("Нейросеть распознаёт рукописный текст").journals[0]
+    assert best.reasons == ["нейросеть → искусственный интеллект"]

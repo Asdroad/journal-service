@@ -77,11 +77,19 @@ def _matches(word: str, part: str) -> bool:
 
 def expand(text: str) -> tuple[str, list[str]]:
     """Текст с добавленными словами перечня и список сработавших ключей."""
-    words = re.findall(r"[a-zа-я]+", text.lower().replace("ё", "е"))
-    hits = []
+    found = triggers(text)
+    extra = " ".join(SYNONYMS[k] for k in found)
+    return (f"{text}\n{extra}" if extra else text), list(found)
+
+
+def triggers(text: str) -> dict[str, str]:
+    """Сработавшие ключи и слово автора, на котором каждый сработал: для объяснений."""
+    words = re.findall(r"[a-zа-яё]+", text.lower())
+    plain = [w.replace("ё", "е") for w in words]
+    found = {}
     for key, parts in _KEYS:
-        if any(all(i + j < len(words) and _matches(words[i + j], part) for j, part in enumerate(parts))
-               for i in range(len(words))):
-            hits.append(key)
-    extra = " ".join(SYNONYMS[k] for k in hits)
-    return (f"{text}\n{extra}" if extra else text), hits
+        for i in range(len(plain)):
+            if all(i + j < len(plain) and _matches(plain[i + j], part) for j, part in enumerate(parts)):
+                found[key] = " ".join(words[i:i + len(parts)])
+                break
+    return found
