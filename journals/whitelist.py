@@ -92,6 +92,7 @@ class Card:
     indexes: list[str] = field(default_factory=list)
     quartiles: list[Quartile] = field(default_factory=list)
     saved_on: str | None = None  # сайт не ответил: показана копия от этой даты
+    levels: dict[int, int] = field(default_factory=dict)  # уровень по годам утверждения списка
 
     @property
     def url(self) -> str:
@@ -229,6 +230,7 @@ def apply_level(card: Card, data: dict) -> None:
     if levels:
         card.level_year = max(levels)
         card.level = levels[card.level_year]
+        card.levels = levels
     card.notice = data.get("notice")
     if data.get("dateDiscontinued"):
         year, month, day = data["dateDiscontinued"][:10].split("-")
