@@ -9,6 +9,8 @@ data/*
 !data/.gitkeep
 !data/vak.sqlite
 !data/openalex.sqlite
+# Векторы журналов (2,5 МБ) — чтобы не ждать 20 минут сборки; сама модель в data/models не хранится.
+!data/embeddings.npz
 dist/
 !data/releases/
 node_modules/

@@ -1,0 +1,3 @@
+# Смысловой слой подбора (make embeddings). Без него подбор работает на TF-IDF.
+-r requirements.txt
+fastembed>=0.7
