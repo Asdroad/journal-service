@@ -37,7 +37,11 @@ _LEVEL = re.compile(r"(?:(?:первого|второго|третьего|че�
 _QUARTILE = re.compile(r"(?:\b[QК][1-4]\b(?:\s*(?:или|и|,|-|–)\s*[QК]?[1-4]\b)*(?:\s+и\s+выше)?)"
                        r"|квартил\w*[^,.;]{0,20}?[1-4]", re.IGNORECASE)
 _WHITE = re.compile(r"(?:в\s+)?бел\w*\s+списк\w*|\bБС\b", re.IGNORECASE)
-_LEFTOVER = re.compile(r"\b(?:по|и|или|журнал\w*)\s*(?=[,.;]|$)", re.IGNORECASE)
+_LEFTOVER = re.compile(r"\b(?:по|и|или|журнал\w*)\s*(?=[,.;?!]|$)", re.IGNORECASE)
+# Обёртка вопроса, а не тема: «куда подать статью про …», «подбери журнал для статьи о …».
+_ASKING = re.compile(r"^\s*(?:(?:куда|где)\s+(?:можно\s+)?(?:подать|опубликовать|отправить)|подбери\w*|найди\w*|посоветуй\w*)"
+                     r"(?:\s+(?:статью|работу|журнал\w*))?(?:\s+(?:для|под))?(?:\s+(?:статьи|работы))?"
+                     r"\s+(?:про|о|об|по\s+теме)\s+", re.IGNORECASE)
 
 
 def _digits(fragment: str) -> list[int]:
@@ -66,8 +70,8 @@ def parse_rules(text: str) -> Query:
     white = bool(_WHITE.search(rest)) or max_level is not None
     rest = _WHITE.sub(" ", rest)
 
-    topic = _LEFTOVER.sub(" ", " ".join(rest.split()))
-    topic = re.sub(r"\s*[,;]\s*(?=[,;.]|$)", "", " ".join(topic.split())).strip(" ,;.")
+    topic = _ASKING.sub("", _LEFTOVER.sub(" ", " ".join(rest.split())))
+    topic = re.sub(r"\s*[,;]\s*(?=[,;.?!]|$)", "", " ".join(topic.split())).strip(" ,;.?!")
     return Query(topic, codes, max_level, max_quartile, white)
 
 

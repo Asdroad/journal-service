@@ -156,6 +156,41 @@ def create_app(whitelist: WhitelistClient | None = None, vak: VakList | None = N
             bad_code=bool(raw and not codes), directory=vak.index.directory(),
             weights={**{str(k): v for k, v in LEVEL_WEIGHT.items()}, "none": NO_LEVEL_WEIGHT})
 
+    def ask(question: str):
+        from journals.ask import answer, parse
+
+        catalog = vak.index
+        query = parse(question, {i.code for i in catalog.directory()})
+        return answer(query, catalog, whitelist)
+
+    @app.route("/ask", methods=["GET", "POST"])
+    def ask_page():
+        import os
+
+        # POST по той же причине, что подбор: тема неопубликованной статьи не должна оседать в журналах.
+        question = request.form.get("question", "").strip()[:2000]
+        return render_template("ask.html", tab="match", question=question,
+                               result=ask(question) if question else None,
+                               claude=os.getenv("ASK_WITH_CLAUDE") == "1")
+
+    @app.post("/api/ask")
+    def api_ask():
+        body = request.get_json(silent=True) or {}
+        question = str(body.get("question", "")).strip()[:2000]
+        if not question:
+            return jsonify(error="нужно поле question"), 400
+        result = ask(question)
+        q = result.query
+        level = lambda v: None if v in ("unknown", None) else {  # noqa: E731
+            "level": v.level, "year": v.year, "excluded": v.excluded}
+        return jsonify(
+            query={"topic": q.topic, "codes": q.codes, "max_level": q.max_level, "max_quartile": q.max_quartile,
+                   "white_list_only": q.white_list_only, "parsed_by": q.parsed_by, "note": q.note},
+            short=result.short, unknown=result.unknown, rejected=result.rejected,
+            journals=[{"title": r.match.record.title, "issn": list(r.match.record.issns), "codes": r.match.codes,
+                       "reasons": r.match.reasons, "white_list": level(r.level), "quartile": r.quartile}
+                      for r in result.rows])
+
     @app.get("/changes")
     def changes_page():
         from datetime import date, timedelta

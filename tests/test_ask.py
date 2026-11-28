@@ -36,6 +36,11 @@ def test_rules_leave_the_topic_without_filters():
     assert "защиту сетей" in q.topic and "2.3.6" not in q.topic and "ниже" not in q.topic
 
 
+def test_topic_drops_the_question_words():
+    q = parse_rules("Куда подать статью про обнаружение кибератак в промышленных сетях, уровень не ниже 2, по 2.3.6?")
+    assert q.topic == "обнаружение кибератак в промышленных сетях"
+
+
 class Cache:
     def __init__(self, saved, quartiles=None):
         self.saved, self.quartiles, self.asked = saved, quartiles or {}, []
@@ -128,3 +133,24 @@ def test_claude_is_not_asked_without_opt_in(monkeypatch):
                          "white_list_only": False})
     assert parse("онкология", known_codes=KNOWN, client=client).parsed_by == "rules"
     assert client.sent == []
+
+
+def test_ask_page_and_api(tmp_path, monkeypatch):
+    from test_interfaces import FakeWhitelist
+    from web import create_app
+
+    class WL(FakeWhitelist, Cache):
+        def __init__(self):
+            FakeWhitelist.__init__(self)
+            Cache.__init__(self, {"1111-1111": Level(1, 1, 2025, None), "2222-2222": Level(2, 4, 2025, None)})
+
+    monkeypatch.delenv("ASK_WITH_CLAUDE", raising=False)
+    vak.save(vak.parse_rows(ROWS), date(2026, 11, 2), tmp_path / "w.sqlite")
+    client = create_app(WL(), vak.VakList(tmp_path / "w.sqlite")).test_client()
+    question = AI + " Уровень не ниже 2."
+    page = client.post("/ask", data={"question": question}).text
+    assert "уровень 1–2" in page and "Искусственный интеллект и нейронные сети" in page
+    assert "Вестник университета" not in page and "никуда не отправляется" in page
+    data = client.post("/api/ask", json={"question": question}).json
+    assert data["query"]["max_level"] == 2 and data["journals"][0]["white_list"]["level"] == 1
+    assert client.post("/api/ask", json={}).status_code == 400

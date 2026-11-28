@@ -242,3 +242,10 @@ def test_app_command_needs_https_address(talk, monkeypatch):
     monkeypatch.setenv("WEBAPP_URL", "https://example.test/")
     good, = talk("/app")
     assert good.reply_markup.inline_keyboard[0][0].web_app.url == "https://example.test/app"
+
+
+def test_ask_command(talk, monkeypatch):
+    monkeypatch.delenv("ASK_WITH_CLAUDE", raising=False)
+    found, help_ = talk("/ask математическое моделирование и программное обеспечение, по 1.2.2", "/ask")
+    assert "Понял так" in found.text and "1.2.2" in found.text
+    assert "Например" in help_.text

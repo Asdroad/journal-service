@@ -96,6 +96,30 @@ PATHS: dict[str, dict] = {
             "400": _error("Нет параметра q"),
             "503": _error("Сайт Белого списка не отвечает"),
         }}},
+    "/api/ask": {"post": {
+        "tags": ["Статья"],
+        "summary": "Вопрос обычным языком: «куда подать статью про…, уровень не ниже 2, по 2.3.6»",
+        "description": "Вопрос разбирается в фильтры (тема, коды, уровень, квартиль, Белый список), ответ собирается "
+                       "из подбора по перечню ВАК и сохранённых ответов РЦНИ. Без ASK_WITH_CLAUDE=1 вопрос "
+                       "разбирают правила и он никуда не уходит; с ним — Claude, и текст отправляется в Anthropic.",
+        "requestBody": {"required": True, "content": {"application/json": {
+            "schema": {"type": "object", "required": ["question"], "properties": {"question": STR}},
+            "example": {"question": "Куда подать статью про обнаружение кибератак, уровень не ниже 2, по 2.3.6?"}}}},
+        "responses": {
+            "200": _ok("Как понят вопрос и подходящие журналы", {"type": "object", "properties": {
+                "query": {"type": "object", "properties": {
+                    "topic": STR, "codes": {"type": "array", "items": STR}, "max_level": NINT, "max_quartile": NINT,
+                    "white_list_only": {"type": "boolean"}, "parsed_by": {"type": "string", "enum": ["rules", "claude"]},
+                    "note": STR}},
+                "short": {"type": "boolean"}, "unknown": INT, "rejected": INT,
+                "journals": {"type": "array", "items": {"type": "object", "properties": {
+                    "title": STR, "issn": ISSNS, "codes": {"type": "array", "items": STR},
+                    "reasons": {"type": "array", "items": STR},
+                    "white_list": {"type": "object", "nullable": True, "properties": {
+                        "level": NINT, "year": NINT, "excluded": NSTR}},
+                    "quartile": NSTR}}}}}),
+            "400": _error("Нет вопроса"),
+        }}},
     "/api/badges": {"get": {
         "tags": ["Журнал"],
         "summary": "Значки для расширения браузера: специальности ВАК и уровень по каждому ISSN",

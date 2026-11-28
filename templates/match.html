@@ -7,7 +7,7 @@
     <textarea name="text" required rows="8" class="mt-2 w-full rounded-md border border-border bg-card p-3 text-base font-normal placeholder:text-muted-foreground"
       placeholder="О чём статья: два-три предложения или аннотация целиком">{{ text }}</textarea>
   </label>
-  <p class="-mt-2 text-sm text-muted-foreground">Текст обрабатывается на этом компьютере и никуда не отправляется.</p>
+  <p class="-mt-2 text-sm text-muted-foreground">Текст обрабатывается на этом компьютере и никуда не отправляется. Можно и <a class="text-primary underline underline-offset-4" href="{{ url_for('ask_page') }}">спросить обычным языком</a>: «куда подать статью про…, уровень не ниже 2».</p>
   <div class="flex flex-col gap-2 sm:flex-row sm:items-end">
     <label class="flex-1 text-sm font-medium">Ваша специальность (необязательно)
       <input name="code" value="{{ raw }}" maxlength="100" autocomplete="off" list="codes" placeholder="1.2.2" class="mt-2 h-11 w-full rounded-md border border-border bg-card px-3 text-base font-normal placeholder:text-muted-foreground">

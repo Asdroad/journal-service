@@ -280,6 +280,25 @@ async def open_app(message: Message) -> None:
         await message.answer(text.APP_NO_URL)
 
 
+@router.message(Command("ask"))
+async def ask(message: Message, command: CommandObject) -> None:
+    from journals.ask import answer, parse
+
+    question = (command.args or "").strip()[:2000]
+    if not question:
+        await message.answer(text.ASK_HELP)
+        return
+    try:
+        index = await asyncio.to_thread(lambda: vak.index)
+    except VakNotLoaded:
+        await message.answer(text.VAK_NOT_LOADED)
+        return
+    await message.bot.send_chat_action(message.chat.id, "typing")
+    query = await asyncio.to_thread(parse, question, {i.code for i in index.directory()})
+    result = await asyncio.to_thread(answer, query, index, whitelist)
+    await message.answer(text.ask_message(result))
+
+
 @router.message(Command("orcid"))
 async def orcid(message: Message, command: CommandObject) -> None:
     from journals.portfolio import check as check_works

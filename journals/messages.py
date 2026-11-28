@@ -20,6 +20,7 @@ START = (
     "• <b>@бот 2307-8162</b> в любом чате — короткая справка без захода в бота.\n"
     "• <b>/eligible</b> — засчитается ли публикация: журнал, дата выхода, специальность.\n"
     "• <b>/orcid</b> — то же для всех статей автора из его профиля ORCID.\n"
+    "• <b>/ask</b> — вопрос обычным языком: «куда подать статью про…, уровень не ниже 2».\n"
     "• <b>/app</b> — всё то же в виде приложения внутри Telegram.\n"
     "• <b>/check</b> — проверить список литературы: текстом или файлом .txt."
 )
@@ -170,6 +171,41 @@ _VAK_VERDICT = {
 }
 _WL_VERDICT = {"in": "был в списке", "part": "в списке только часть периода", "not_yet": "ещё не был в списке",
                "excluded": "уже исключён", "not_in": "нет в списке", "unknown": "сайт РЦНИ не ответил"}
+
+
+ASK_HELP = ("Спросите обычным языком, бот поймёт тему, коды, уровень и квартиль.\n"
+            "Например: <code>/ask статья про обнаружение кибератак в промышленных сетях, уровень не ниже 2, по 2.3.6</code>")
+
+
+def ask_message(result) -> str:
+    q = result.query
+    filters = [f"тема: {escape(q.topic) or '—'}"]
+    if q.codes:
+        filters.append("коды: " + ", ".join(q.codes))
+    if q.max_level:
+        filters.append("уровень 1" if q.max_level == 1 else f"уровень 1–{q.max_level}")
+    elif q.white_list_only:
+        filters.append("в Белом списке")
+    if q.max_quartile:
+        filters.append("Q1" if q.max_quartile == 1 else f"Q1–Q{q.max_quartile}")
+    lines = ["<b>Понял так:</b> " + "; ".join(filters)]
+    if q.note:
+        lines.append(escape(q.note))
+    if result.short:
+        return "\n".join(lines + ["", SHORT_ABSTRACT])
+    lines.append("")
+    if not result.rows:
+        lines.append("Под все условия журналов не нашлось. Попробуйте ослабить условия.")
+    for n, row in enumerate(result.rows[:10], 1):
+        record = row.match.record
+        level = ""
+        if row.level not in ("unknown", None) and row.level.level and not row.level.excluded:
+            level = f", уровень {row.level.level}"
+        quartile = f", {row.quartile}" if row.quartile else ""
+        lines.append(f"{n}. {escape(_short(record.title))} — {', '.join(record.issns) or 'без ISSN'}{level}{quartile}")
+    if result.unknown:
+        lines += ["", f"Не проверено журналов без сохранённого ответа РЦНИ: {result.unknown}."]
+    return "\n".join(lines)
 
 
 APP_OPEN = "Приложение с вкладками: журнал, рейтинг по специальности, «Засчитается?» и подбор."
