@@ -231,6 +231,9 @@ def apply_level(card: Card, data: dict) -> None:
         card.level = levels[card.level_year]
         card.levels = levels
     card.notice = data.get("notice")
+    if data.get("dateAccepted") and card.included is None:
+        year, month, day = data["dateAccepted"][:10].split("-")
+        card.included = f"{day}.{month}.{year}"
     if data.get("dateDiscontinued"):
         year, month, day = data["dateDiscontinued"][:10].split("-")
         card.excluded = f"{day}.{month}.{year}"
@@ -370,6 +373,20 @@ class WhitelistClient:
             saved = self._disk.get(key)
             page = saved[1] if saved else None
         return page
+
+    def level_card(self, issns: list[str]) -> Card | None:
+        """Карточка только из API уровней: даты, уровни по годам, исключение — без квартилей.
+        Хватает, чтобы ответить «был ли в списке тогда», и стоит один запрос вместо четырёх."""
+        for issn in issns:
+            response = self._get(f"/api/record-sources/{issn}/level", missing=(400, 404))
+            if response.status_code != 200:
+                continue
+            data = response.json()
+            title = data.get("title") or [""]
+            card = Card(data["id"], title[0] if isinstance(title, list) else title, list(data.get("issn") or [issn]))
+            apply_level(card, data)
+            return card
+        return None
 
     def cached_quartiles(self, journal_id: int) -> list[Quartile] | None:
         """Квартили из сохранённой карточки; None — карточку ещё не открывали."""

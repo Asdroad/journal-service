@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Публикации автора по ORCID{% endblock %}
+{% set VAK_SHORT = {
+  "yes": ("good", "засчитается"), "part": ("warn", "часть периода"), "other": ("bad", "не по этой специальности"),
+  "no": ("bad", "не было в перечне"), "not_listed": ("bad", "нет в перечне"), "unknown": ("warn", "нет данных"),
+} %}
+{% set WL_SHORT = {
+  "in": "был", "part": "часть периода", "not_yet": "ещё не был", "excluded": "исключён",
+  "not_in": "нет", "unknown": "нет ответа РЦНИ",
+} %}
+{% block main %}
+<form action="{{ url_for('portfolio_page') }}" class="grid gap-3 sm:grid-cols-[2fr_1fr_auto] sm:items-end">
+  <label class="text-sm font-medium">ORCID автора
+    <input name="orcid" value="{{ raw }}" required maxlength="100" autocomplete="off" placeholder="0000-0002-1825-0097"
+      class="mt-2 h-11 w-full rounded-md border border-border bg-card px-3 text-base font-normal tabular-nums placeholder:text-muted-foreground"></label>
+  <label class="text-sm font-medium">Специальность
+    <input name="code" value="{{ raw_code }}" maxlength="100" autocomplete="off" placeholder="1.2.2"
+      class="mt-2 h-11 w-full rounded-md border border-border bg-card px-3 text-base font-normal placeholder:text-muted-foreground"></label>
+  <button class="inline-flex h-11 items-center justify-center gap-2 rounded-md bg-primary px-5 font-medium text-primary-foreground hover:opacity-90">{{ icon("search") }}Проверить статьи</button>
+</form>
+<p class="mt-3 text-sm text-muted-foreground">Статьи берутся из открытого профиля ORCID, в ORCID уходит только идентификатор. Каждая проверяется на дату выхода, как на вкладке <a class="text-primary underline underline-offset-4" href="{{ url_for('eligible_page') }}">«Засчитается?»</a>.</p>
+
+<div class="mt-8" aria-live="polite">
+{% if error == "bad" %}
+  <p class="flex gap-3 rounded-lg border border-border bg-card p-5 text-warn">{{ icon("alert") }}<span>Это не похоже на ORCID: нужны 16 знаков вида 0000-0002-1825-0097, последний может быть X. Контрольная цифра не сошлась.</span></p>
+{% elif error == "bad_code" %}
+  <p class="flex gap-3 rounded-lg border border-border bg-card p-5 text-warn">{{ icon("alert") }}<span>Не похоже на код специальности. Код — три числа через точку, например 1.2.2; можно оставить пустым.</span></p>
+{% elif error == "not_found" %}
+  <p class="flex gap-3 rounded-lg border border-border bg-card p-5 text-bad">{{ icon("x") }}<span>Профиля {{ orcid }} в ORCID нет.</span></p>
+{% elif error == "down" %}
+  <p class="flex gap-3 rounded-lg border border-border bg-card p-5 text-warn">{{ icon("alert") }}<span>ORCID сейчас не отвечает. Попробуйте через минуту.</span></p>
+{% elif result %}
+  <dl class="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-3">
+    <div class="bg-card p-4"><dt class="text-sm text-muted-foreground">Статей в журналах</dt><dd class="mt-1 text-2xl font-semibold tabular-nums">{{ result.total }}</dd></div>
+    <div class="bg-card p-4"><dt class="text-sm text-muted-foreground">Засчитываются{% if codes %} по {{ codes | join(" + ") }}{% endif %}</dt><dd class="mt-1 text-2xl font-semibold tabular-nums text-good">{{ result.counted }}</dd></div>
+    <div class="col-span-2 bg-card p-4 sm:col-span-1"><dt class="text-sm text-muted-foreground">Под вопросом</dt><dd class="mt-1 text-2xl font-semibold tabular-nums text-warn">{{ result.partly }}</dd><dd class="text-sm text-muted-foreground">журнал был в перечне часть периода</dd></div>
+  </dl>
+  <p class="mt-3 text-sm text-muted-foreground">ORCID {{ orcid }}{% if result.skipped %}; не статей в журналах (книги, доклады) пропущено: {{ result.skipped }}{% endif %}. Перечень на {{ as_of.strftime("%d.%m.%Y") }}. {% if not codes %}Без специальности засчитывается любая запись перечня.{% endif %}</p>
+  {% if result.site_down or result.over_limit %}<p class="mt-2 flex gap-3 text-sm text-warn">{{ icon("alert", "size-4 mt-0.5") }}<span>{% if result.site_down %}Сайт РЦНИ ответил не по всем журналам. {% endif %}{% if result.over_limit %}Белый список спрошен по первым журналам, остальные {{ result.over_limit }} — без него.{% endif %}</span></p>{% endif %}
+
+  {% if result.rows %}
+  <ul class="mt-4 divide-y divide-border overflow-hidden rounded-lg border border-border bg-card text-sm">
+    {% for r in result.rows %}
+    <li class="grid gap-1 px-4 py-3 sm:grid-cols-[1fr_11rem] sm:gap-x-4">
+      <div class="min-w-0">
+        <p class="font-medium">{{ r.work.title }}</p>
+        {% set journal = r.record.title if r.record else r.work.journal %}
+        <p class="text-muted-foreground">{{ ([journal] if journal else []) | join }}{% if r.work.issns %}{{ " · " if journal }}<span class="tabular-nums">ISSN {{ r.work.issns | join(", ") }}</span>{% endif %}{% if r.period %} · {{ r.period.label }}{% endif %}</p>
+        {% if r.note %}<p class="text-warn">{{ r.note }}</p>{% endif %}
+        {% if r.vak and r.vak.note %}<p class="text-muted-foreground">{{ r.vak.note }}</p>{% endif %}
+      </div>
+      <div class="flex flex-wrap gap-x-4 gap-y-1 sm:block sm:space-y-1">
+        {% if r.vak %}{% set tone, label = VAK_SHORT[r.vak.status] %}<p class="font-medium text-{{ tone }}">ВАК: {{ label }}</p>{% else %}<p class="text-muted-foreground">ВАК: нет даты</p>{% endif %}
+        {% if r.wl %}<p class="text-muted-foreground">БС: {{ WL_SHORT[r.wl.status] }}{% if r.wl.level %}, уровень {{ r.wl.level }}{% endif %}</p>{% endif %}
+        {% if r.work.issns or r.record %}<a class="text-primary underline-offset-4 hover:underline" href="{{ url_for('eligible_page', q=(r.work.issns or r.record.issns)[0], when=r.work.when, code=codes | join('+')) }}">подробно</a>{% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="mt-4 rounded-lg border border-border bg-card p-5">В открытом профиле нет статей в журналах.</p>
+  {% endif %}
+  <p class="mt-3 text-sm text-muted-foreground">Ответ по данным перечня и Белого списка; окончательно решает диссертационный совет.</p>
+{% endif %}
+</div>
+{% endblock %}

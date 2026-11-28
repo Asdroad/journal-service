@@ -24,6 +24,7 @@
     <input name="code" value="{{ raw_code }}" maxlength="100" autocomplete="off" placeholder="1.2.2" class="mt-2 h-11 w-full rounded-md border border-border bg-card px-3 text-base font-normal placeholder:text-muted-foreground"></label>
   <button class="inline-flex h-11 items-center justify-center gap-2 rounded-md bg-primary px-5 font-medium text-primary-foreground hover:opacity-90">Проверить</button>
 </form>
+<p class="mt-3 text-sm text-muted-foreground">Все статьи сразу — <a class="text-primary underline underline-offset-4" href="{{ url_for('portfolio_page') }}">по ORCID автора</a>.</p>
 <div class="mt-8" aria-live="polite">
 {% if bad_when %}<p class="mb-4 flex gap-3 rounded-lg border border-border bg-card p-4 text-sm text-warn">{{ icon("alert") }}Не понял дату. Подойдёт год (2024), месяц (03.2024 или «март 2024») или день (15.03.2024).</p>{% endif %}
 {% if bad_code %}<p class="mb-4 flex gap-3 rounded-lg border border-border bg-card p-4 text-sm text-warn">{{ icon("alert") }}Код специальности не распознан: проверяю по любой специальности.</p>{% endif %}

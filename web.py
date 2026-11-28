@@ -17,7 +17,7 @@ MAX_TEXT = 100_000
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
 
-def create_app(whitelist: WhitelistClient | None = None, vak: VakList | None = None) -> Flask:
+def create_app(whitelist: WhitelistClient | None = None, vak: VakList | None = None, orcid_works=None) -> Flask:
     app = Flask(__name__)
     app.config["MAX_CONTENT_LENGTH"] = 1_000_000
     app.json.ensure_ascii = False
@@ -25,6 +25,10 @@ def create_app(whitelist: WhitelistClient | None = None, vak: VakList | None = N
     vak = vak or VakList()
     app.add_template_filter(card_status)
     app.jinja_env.globals["IN_YEAR"] = IN_YEAR
+    if orcid_works is None:
+        from journals.orcid import fetch_works
+
+        orcid_works = fetch_works
 
     @app.errorhandler(SourceUnavailable)
     def unavailable(error):
@@ -220,6 +224,54 @@ def create_app(whitelist: WhitelistClient | None = None, vak: VakList | None = N
                                nodes=radial(found) if found else [], directory=directory,
                                pairs=[] if raw else top_pairs(catalog),
                                names={i.code: i.name for i in directory})
+
+    def portfolio(raw: str, raw_code: str) -> dict:
+        """Общая часть страницы и API: ошибка или результат проверки статей автора."""
+        from journals.orcid import OrcidNotFound, OrcidUnavailable, normalize_orcid
+        from journals.portfolio import check as check_works
+
+        orcid = normalize_orcid(raw)
+        codes = parse_codes(raw_code)
+        if not orcid:
+            return {"error": "bad"}
+        if raw_code and not codes:
+            return {"error": "bad_code", "orcid": orcid}
+        try:
+            works = orcid_works(orcid)
+        except OrcidNotFound:
+            return {"error": "not_found", "orcid": orcid}
+        except OrcidUnavailable:
+            return {"error": "down", "orcid": orcid}
+        return {"orcid": orcid, "codes": codes, "as_of": vak.index.as_of,
+                "result": check_works(works, vak.index, whitelist, codes)}
+
+    @app.get("/portfolio")
+    def portfolio_page():
+        raw = request.args.get("orcid", "").strip()[:100]
+        raw_code = request.args.get("code", "").strip()[:100]
+        context = portfolio(raw, raw_code) if raw else {}
+        status = 503 if context.get("error") == "down" else 200
+        return render_template("portfolio.html", tab="eligible", raw=raw, raw_code=raw_code, **context), status
+
+    @app.get("/api/orcid")
+    def api_orcid():
+        raw = request.args.get("id", "").strip()[:100]
+        found = portfolio(raw, request.args.get("code", "").strip()[:100])
+        errors = {"bad": (400, "нужен параметр id — ORCID вида 0000-0002-1825-0097"),
+                  "bad_code": (400, "код специальности не распознан"),
+                  "not_found": (404, "такого ORCID нет"), "down": (503, "ORCID не отвечает")}
+        if "error" in found:
+            code, text = errors[found["error"]]
+            return jsonify(error=text), code
+        result = found["result"]
+        return jsonify(orcid=found["orcid"], codes=found["codes"], as_of=found["as_of"].isoformat(),
+                       total=result.total, counted=result.counted, partly=result.partly, skipped=result.skipped,
+                       works=[{"title": r.work.title, "journal": r.record.title if r.record else r.work.journal,
+                               "issn": list(r.work.issns), "when": r.work.when, "doi": r.work.doi,
+                               "vak": r.vak.status if r.vak else None, "vak_note": r.vak.note if r.vak else "",
+                               "white_list": r.wl.status if r.wl else None,
+                               "level": r.wl.level if r.wl else None, "note": r.note}
+                              for r in result.rows])
 
     @app.get("/stats")
     def stats_page():

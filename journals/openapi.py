@@ -68,6 +68,29 @@ PATHS: dict[str, dict] = {
                        {"2307-8162": {"id": 31837, "level": 4, "year": 2025, "excluded": None}}),
             "400": _error("Нет ни одного ISSN"),
         }}},
+    "/api/orcid": {"get": {
+        "tags": ["Статья"],
+        "summary": "Засчитаются ли статьи автора: все работы из профиля ORCID",
+        "description": "Каждая статья проверяется на дату выхода: был ли журнал в перечне ВАК по специальности "
+                       "и в Белом списке. В ORCID уходит только идентификатор.",
+        "parameters": [_query("id", "ORCID автора", "0000-0002-1825-0097"),
+                       _query("code", "Код специальности; без него — любая запись перечня", "1.2.2", False)],
+        "responses": {
+            "200": _ok("Статьи и итог", {"type": "object", "properties": {
+                "orcid": STR, "codes": {"type": "array", "items": STR}, "as_of": {"type": "string", "format": "date"},
+                "total": INT, "counted": INT, "partly": INT, "skipped": INT,
+                "works": {"type": "array", "items": {"type": "object", "properties": {
+                    "title": STR, "journal": NSTR, "issn": ISSNS, "when": STR, "doi": NSTR,
+                    "vak": {"type": "string", "nullable": True,
+                            "enum": ["yes", "part", "other", "no", "not_listed", "unknown", None]},
+                    "vak_note": STR,
+                    "white_list": {"type": "string", "nullable": True,
+                                   "enum": ["in", "part", "not_yet", "excluded", "not_in", "unknown", None]},
+                    "level": NINT, "note": STR}}}}}),
+            "400": _error("ORCID или код не распознан"),
+            "404": _error("Такого ORCID нет"),
+            "503": _error("ORCID не отвечает"),
+        }}},
     "/api/vak": {"get": {
         "tags": ["Перечень ВАК"],
         "summary": "Журналы перечня ВАК по коду специальности",
