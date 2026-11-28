@@ -213,3 +213,20 @@ def test_eligible_command(talk):
 def test_eligible_command_other_specialty(talk):
     reply, = talk("/eligible 2713-1734; 2024; 5.2.4")
     assert "не по этой специальности" in reply.text and "1.2.2" in reply.text
+
+
+def test_orcid_command(talk, monkeypatch):
+    from journals.orcid import OrcidNotFound, Work
+
+    def fetch(orcid):
+        if orcid != "0000-0002-1825-0097":
+            raise OrcidNotFound(orcid)
+        return [Work("Моя статья", None, ("2307-8162",), None, 2024, "03.2024", "journal-article"),
+                Work("Старая", None, ("2307-8162",), None, 2019, "2019", "journal-article")]
+
+    monkeypatch.setattr(app, "orcid_works", fetch)
+    monkeypatch.setattr(app.whitelist, "level_card", lambda issns: None, raising=False)
+    found, help_, missing = talk("/orcid 0000-0002-1825-0097 1.2.2", "/orcid", "/orcid 0000-0002-1694-233X")
+    assert "Засчитываются: 1 из 2" in found.text and "✅" in found.text and "Моя статья" in found.text
+    assert "/orcid 0000-0002-1825-0097" in help_.text
+    assert "нет" in missing.text

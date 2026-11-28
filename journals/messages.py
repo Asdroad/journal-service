@@ -19,6 +19,7 @@ START = (
     "• <b>/watching</b> — журналы, за которыми вы следите; об изменениях бот напишет сам.\n"
     "• <b>@бот 2307-8162</b> в любом чате — короткая справка без захода в бота.\n"
     "• <b>/eligible</b> — засчитается ли публикация: журнал, дата выхода, специальность.\n"
+    "• <b>/orcid</b> — то же для всех статей автора из его профиля ORCID.\n"
     "• <b>/check</b> — проверить список литературы: текстом или файлом .txt."
 )
 IN_YEAR = {"yes": "да", "part": "часть года", "no": "нет", "unknown": "нет данных"}
@@ -168,6 +169,40 @@ _VAK_VERDICT = {
 }
 _WL_VERDICT = {"in": "был в списке", "part": "в списке только часть периода", "not_yet": "ещё не был в списке",
                "excluded": "уже исключён", "not_in": "нет в списке", "unknown": "сайт РЦНИ не ответил"}
+
+
+ORCID_HELP = (
+    "Проверю все статьи автора из открытого профиля ORCID на дату их выхода. Пришлите:\n"
+    "<code>/orcid 0000-0002-1825-0097 1.2.2</code>\n"
+    "Специальность можно не указывать. В ORCID уходит только идентификатор."
+)
+ORCID_NOT_FOUND = "Профиля с таким ORCID нет."
+ORCID_DOWN = "ORCID сейчас не отвечает. Попробуйте через минуту."
+_VAK_MARK = {"yes": "✅", "part": "⚠️", "unknown": "❔", "other": "❌", "no": "❌", "not_listed": "❌"}
+_VAK_SHORT = {"yes": "засчитается", "part": "часть периода", "other": "не по этой специальности",
+              "no": "не было в перечне", "not_listed": "нет в перечне", "unknown": "нет данных"}
+MAX_PORTFOLIO_LINES = 20
+
+
+def portfolio_message(orcid: str, result, codes, as_of) -> str:
+    """Итог и по строке на статью; длинный профиль обрезается — Telegram не примет больше 4096 знаков."""
+    by = f" по {' + '.join(codes)}" if codes else ""
+    lines = [f"<b>ORCID {orcid}</b>{by}", f"Засчитываются: {result.counted} из {result.total}"
+             + (f", под вопросом: {result.partly}" if result.partly else "")]
+    if result.skipped:
+        lines.append(f"Не статей в журналах пропущено: {result.skipped}")
+    lines.append("")
+    for row in result.rows[:MAX_PORTFOLIO_LINES]:
+        journal = row.record.title if row.record else (row.work.journal or ", ".join(row.work.issns))
+        when = row.period.label if row.period else "без даты"
+        status = row.vak.status if row.vak else "unknown"
+        wl = f"; БС: уровень {row.wl.level}" if row.wl and row.wl.level else ""
+        lines.append(f"{_VAK_MARK[status]} {escape(_short(row.work.title))} — {escape(_short(journal or 'журнал не указан'))}, "
+                     f"{when}: {_VAK_SHORT[status]}{wl}")
+    if result.total > MAX_PORTFOLIO_LINES:
+        lines.append(f"…и ещё {result.total - MAX_PORTFOLIO_LINES}: полный список — на сайте, вкладка «Засчитается?».")
+    lines += ["", f"По перечню на {as_of:%d.%m.%Y}. Окончательно решает диссертационный совет."]
+    return "\n".join(lines)
 
 
 def eligible_message(title: str, period, codes, vak, wl, as_of) -> str:

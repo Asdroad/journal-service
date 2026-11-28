@@ -30,6 +30,7 @@ from journals import messages as text
 from journals import passport
 from journals.export import check_csv, vak_csv
 from journals.matching import MIN_WORDS, level_weight, terms
+from journals.orcid import OrcidNotFound, OrcidUnavailable, fetch_works, normalize_orcid
 from journals.references import check
 from journals.vak import VakList, VakNotLoaded, parse_codes
 from journals.watch import Watchlist, check_all
@@ -54,6 +55,7 @@ MENU = ReplyKeyboardMarkup(
 
 router = Router()
 whitelist = WhitelistClient(cache_path=DEFAULT_CACHE)
+orcid_works = fetch_works
 watchlist: Watchlist | None = None  # создаётся при запуске: тестам и импорту файл не нужен
 CHECK_EVERY = 24 * 3600
 
@@ -256,6 +258,34 @@ async def eligible(message: Message, command: CommandObject) -> None:
     await message.answer(text.eligible_message(
         title, period, codes, check_vak(found.vak, period, codes, index.as_of),
         check_whitelist(found.card, period, found.source_down), index.as_of))
+
+
+@router.message(Command("orcid"))
+async def orcid(message: Message, command: CommandObject) -> None:
+    from journals.portfolio import check as check_works
+
+    args = (command.args or "").replace(";", " ").split()
+    found = normalize_orcid(args[0]) if args else None
+    codes = parse_codes(" ".join(args[1:])) if len(args) > 1 else []
+    if not found or (len(args) > 1 and not codes):
+        await message.answer(text.ORCID_HELP)
+        return
+    try:
+        index = await asyncio.to_thread(lambda: vak.index)
+    except VakNotLoaded:
+        await message.answer(text.VAK_NOT_LOADED)
+        return
+    await message.bot.send_chat_action(message.chat.id, "typing")
+    try:
+        works = await asyncio.to_thread(orcid_works, found)
+    except OrcidNotFound:
+        await message.answer(text.ORCID_NOT_FOUND)
+        return
+    except OrcidUnavailable:
+        await message.answer(text.ORCID_DOWN)
+        return
+    result = await asyncio.to_thread(check_works, works, index, whitelist, codes)
+    await message.answer(text.portfolio_message(found, result, codes, index.as_of))
 
 
 @router.message(Command("code"))
