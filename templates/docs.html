@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JSON API — Проверка научных журналов</title>
+  {# Swagger UI лежит в static, а не берётся с CDN: страница должна открываться на показе без сети. #}
+  <link rel="stylesheet" href="{{ url_for('static', filename='swagger/swagger-ui.css') }}">
+  <style>
+    /* Swagger UI умеет только светлую тему, поэтому фон задан явно. */
+    html, body { margin: 0; background: #fff; color: #1b2230; color-scheme: light; }
+    .back { display: block; max-width: 1460px; margin: 0 auto; padding: 16px 20px 0; font: 500 14px/1.4 ui-sans-serif, system-ui, sans-serif; }
+    .back a { color: #2f4fb3; }
+    .swagger-ui .topbar { display: none; }
+  </style>
+</head>
+<body>
+  <p class="back"><a href="{{ url_for('index') }}">← К сервису</a></p>
+  <div id="swagger"></div>
+  <script src="{{ url_for('static', filename='swagger/swagger-ui-bundle.js') }}"></script>
+  <script>
+    SwaggerUIBundle({ url: "{{ url_for('openapi_json') }}", dom_id: "#swagger", deepLinking: true,
+                      tryItOutEnabled: true, defaultModelsExpandDepth: 0 });
+  </script>
+</body>
+</html>

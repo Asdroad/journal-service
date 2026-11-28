@@ -205,6 +205,16 @@ def create_app(whitelist: WhitelistClient | None = None, vak: VakList | None = N
             top=max((b.value for b in sciences), default=1), top_year=max((b.value for b in years), default=1),
             top_level=max((b.value for b in level_bars), default=1))
 
+    @app.get("/openapi.json")
+    def openapi_json():
+        from journals.openapi import spec
+
+        return jsonify(spec(request.script_root or "/"))
+
+    @app.get("/docs")
+    def docs_page():
+        return render_template("docs.html")
+
     @app.get("/api/levels")
     def api_levels():
         issns = [normalize_issn(i) for i in request.args.get("issn", "").split(",")]
