@@ -57,6 +57,20 @@ PATHS: dict[str, dict] = {
             "400": _error("Нет параметра q"),
             "503": _error("Сайт Белого списка не отвечает"),
         }}},
+    "/api/badges": {"get": {
+        "tags": ["Журнал"],
+        "summary": "Значки для расширения браузера: специальности ВАК и уровень по каждому ISSN",
+        "description": "До 30 ISSN через запятую. Уровень берётся из сохранённых ответов РЦНИ, "
+                       "в сеть уходят только неизвестные (до 10 за запрос).",
+        "parameters": [_query("issn", "ISSN через запятую", "2307-8162,2713-1734")],
+        "responses": {
+            "200": _ok("Словарь ISSN → сведения", {"type": "object", "additionalProperties": {
+                "type": "object", "properties": {
+                    "title": NSTR, "vak": {"type": "array", "items": STR},
+                    "white_list": {"type": "string", "enum": ["in", "excluded", "not_in", "unknown"]},
+                    "level": NINT, "level_year": NINT, "excluded": NSTR}}}),
+            "400": _error("Нет ни одного ISSN"),
+        }}},
     "/api/levels": {"get": {
         "tags": ["Журнал"],
         "summary": "Уровни Белого списка для нескольких ISSN",

@@ -13,6 +13,7 @@ from journals.whitelist import DEFAULT_CACHE, SourceUnavailable, WhitelistClient
 MAX_CODES = 6
 MAX_COMPARE = 3
 MAX_LEVELS = 10  # за один запрос; страница просит порциями
+MAX_BADGES = 30  # ISSN на странице, которую сканирует расширение
 MAX_TEXT = 100_000
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
@@ -309,6 +310,37 @@ def create_app(whitelist: WhitelistClient | None = None, vak: VakList | None = N
             issn: level and {"id": level.id, "level": level.level, "year": level.year,
                              "excluded": level.excluded}
             for issn, level in whitelist.levels(issns).items()})
+
+    @app.get("/api/badges")
+    def api_badges():
+        """Для расширения браузера: по каждому ISSN — специальности ВАК и уровень Белого списка.
+        Сохранённые ответы РЦНИ берутся без сети, в сеть уходят только неизвестные ISSN."""
+        from journals.passport import vak_record
+
+        issns = [normalize_issn(i) for i in request.args.get("issn", "").split(",")]
+        issns = list(dict.fromkeys(i for i in issns if i))[:MAX_BADGES]
+        if not issns:
+            return jsonify(error="нужен параметр issn"), 400
+        levels = {i: whitelist.cached_level(i) for i in issns}
+        unknown = [i for i, level in levels.items() if level == "unknown"][:MAX_LEVELS]
+        if unknown:
+            levels.update(whitelist.levels(unknown))
+        answer = {}
+        for issn in issns:
+            record = vak_record(vak, [issn]) if vak.loaded else None
+            level = levels.get(issn, "unknown")
+            known = level not in ("unknown", None)
+            answer[issn] = {
+                "title": record.title if record else None,
+                "vak": sorted({s.code for s in record.active()}, key=lambda c: [int(n) for n in c.split(".")])
+                if record else [],
+                "white_list": "unknown" if level == "unknown" else
+                ("not_in" if level is None else ("excluded" if level.excluded else "in")),
+                "level": level.level if known else None,
+                "level_year": level.year if known else None,
+                "excluded": level.excluded if known else None,
+            }
+        return jsonify(answer)
 
     @app.get("/api/journal")
     def api_journal():
