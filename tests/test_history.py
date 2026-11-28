@@ -27,6 +27,11 @@ def test_years_after_exclusion_are_marked_excluded():
     assert [p.state for p in level_history(card)] == ["level", "level", "excluded"]
 
 
+def test_years_before_inclusion_are_not_called_levelless():
+    card = Card(1, "", [], included="09.09.2025", levels={2025: 4}, list_years=(2023, 2025, 2026))
+    assert [p.state for p in level_history(card)] == ["not_yet", "level", "none"]
+
+
 def test_no_api_answer_means_no_history():
     assert level_history(Card(1, "", [])) == []
 
@@ -72,3 +77,16 @@ def test_year_ticks_cover_the_range():
 
 def test_record_without_specialties_has_no_timeline():
     assert vak_timeline(VakRecord(1, "", (), "", ()), as_of=date(2026, 1, 1)) is None
+
+
+def test_passport_shows_history(tmp_path):
+    from test_interfaces import FakeWhitelist, ROWS
+    from journals.vak import VakList, parse_rows, save
+    from web import create_app
+
+    save(parse_rows(ROWS), date(2026, 2, 11), tmp_path / "v.sqlite")
+    card = Card(7, "Журнал", ["2307-8162"], level=2, level_year=2025, included="09.09.2022",
+                levels={2023: 3, 2025: 2}, list_years=(2023, 2025))
+    page = create_app(FakeWhitelist(card=card), VakList(tmp_path / "v.sqlite")).test_client().get("/?q=x").text
+    assert "История журнала" in page and "2023: уровень 3" in page
+    assert "1.2.2 Математическое моделирование" in page and "по сей день" in page

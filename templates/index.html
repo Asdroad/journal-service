@@ -76,5 +76,6 @@
   </div>
 {% endif %}
 {% if vak and (card or source_down or (result and not result.hits)) %}{% include "_vak_record.html" %}{% endif %}
+{% if card or (vak and (source_down or (result and not result.hits))) %}{% include "_history.html" %}{% endif %}
 </div>
 {% endblock %}

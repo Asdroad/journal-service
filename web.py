@@ -38,18 +38,27 @@ def create_app(whitelist: WhitelistClient | None = None, vak: VakList | None = N
             return jsonify(error="перечень ВАК не загружен"), 503
         return render_template("vak.html", tab="vak", loaded=False, raw="", codes=[]), 503
 
+    def history(found) -> dict:
+        from journals.history import level_history, vak_timeline
+
+        as_of = vak.index.as_of if vak.loaded else None
+        return {"levels": level_history(found.card) if found.card else [],
+                "timeline": vak_timeline(found.vak, as_of) if found.vak and as_of else None}
+
     @app.get("/")
     def index():
         query = request.args.get("q", "").strip()[:300]
         found = passport.build(whitelist, vak, query) if query else passport.Passport()
         page = render_template("index.html", tab="journal", query=query, card=found.card,
-                               result=found.result, vak=found.vak, source_down=found.source_down)
+                               result=found.result, vak=found.vak, source_down=found.source_down,
+                               **history(found))
         return page, 503 if found.source_down and not found.vak else 200
 
     @app.get("/journal/<int:journal_id>")
     def journal(journal_id):
         found = passport.for_card(whitelist, vak, journal_id) or abort(404)
-        return render_template("index.html", tab="journal", query="", card=found.card, vak=found.vak)
+        return render_template("index.html", tab="journal", query="", card=found.card, vak=found.vak,
+                               **history(found))
 
     def selection():
         """Коды и отрасль из запроса, уже проверенные по перечню."""

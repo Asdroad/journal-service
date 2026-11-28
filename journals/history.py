@@ -11,16 +11,24 @@ from .whitelist import Card
 class LevelPoint:
     year: int
     level: int | None
-    state: str  # level, none (в этот год без уровня) или excluded
+    state: str  # level, not_yet (ещё не включён), none (уровень не указан) или excluded
+
+    @property
+    def text(self) -> str:
+        return {"level": f"уровень {self.level}", "not_yet": "ещё не был в списке",
+                "excluded": "исключён из списка", "none": "уровень не указан"}[self.state]
 
 
 def level_history(card: Card) -> list[LevelPoint]:
-    """Точка на каждый год, за который API отвечал. Год без уровня остаётся в ряду:
-    пропуск выглядел бы как «данных нет», а это ответ «уровня не было»."""
+    """Точка на каждый год, за который API отвечал. Год без уровня остаётся в ряду с причиной,
+    если она известна: null в API значит и «ещё не включён», и «уровень за год пока не присвоен»."""
     excluded_year = int(card.excluded[-4:]) if card.excluded else None
+    included_year = int(card.included[-4:]) if card.included and card.included[-4:].isdigit() else None
     points = []
     for year in card.list_years:
-        if excluded_year and year > excluded_year:
+        if included_year and year < included_year:
+            points.append(LevelPoint(year, None, "not_yet"))
+        elif excluded_year and year > excluded_year:
             points.append(LevelPoint(year, None, "excluded"))
         elif year in card.levels:
             points.append(LevelPoint(year, card.levels[year], "level"))
@@ -53,6 +61,10 @@ class Timeline:
     last: date
     years: list[tuple[int, float]]
     tracks: list[Track]
+
+    @property
+    def has_old(self) -> bool:
+        return any(t.code.startswith("0") for t in self.tracks)
 
 
 def _code_key(code: str) -> list[int]:
