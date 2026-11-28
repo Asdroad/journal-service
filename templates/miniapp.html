@@ -1,0 +1,90 @@
+{% from "_icons.html" import icon %}
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Журналы ВАК</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  {# Скрипт Telegram нужен только внутри мессенджера: тема, кнопка «Назад», вибрация. В обычном
+     браузере и без сети страница работает и без него. #}
+  <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
+  <style>
+    /* Внутри Telegram цвета берутся из темы пользователя, иначе — наши. */
+    html.tg {
+      --background: var(--tg-theme-bg-color); --foreground: var(--tg-theme-text-color);
+      --card: var(--tg-theme-secondary-bg-color, var(--tg-theme-bg-color));
+      --muted: var(--tg-theme-secondary-bg-color); --muted-foreground: var(--tg-theme-hint-color);
+      --primary: var(--tg-theme-button-color); --primary-foreground: var(--tg-theme-button-text-color);
+      --border: color-mix(in srgb, var(--tg-theme-hint-color) 30%, transparent);
+    }
+    body { padding-bottom: env(safe-area-inset-bottom); }
+  </style>
+</head>
+<body class="min-h-screen">
+<div class="mx-auto max-w-lg px-4 pt-4 pb-10">
+  <nav class="sticky top-0 z-10 -mx-4 bg-background/95 px-4 pb-3 pt-1 backdrop-blur" aria-label="Разделы">
+    <div class="grid grid-cols-4 gap-1 rounded-lg bg-muted p-1 text-sm font-medium" role="tablist">
+      {% for key, label in [("journal", "Журнал"), ("vak", "ВАК"), ("eligible", "Засчитается"), ("match", "Подбор")] %}
+      <button type="button" role="tab" data-tab="{{ key }}" aria-selected="{{ 'true' if loop.first else 'false' }}" aria-controls="tab-{{ key }}"
+        class="tab rounded-md px-1 py-2 leading-tight text-muted-foreground aria-selected:bg-card aria-selected:text-foreground aria-selected:shadow-sm">{{ label }}</button>
+      {% endfor %}
+    </div>
+  </nav>
+
+  <section id="tab-journal" role="tabpanel" class="panel">
+    <form data-form="journal" class="flex gap-2">
+      <label class="sr-only" for="q-journal">Название журнала или ISSN</label>
+      <input id="q-journal" name="q" required maxlength="300" autocomplete="off" placeholder="Название или ISSN" enterkeyhint="search"
+        class="h-11 min-w-0 flex-1 rounded-md border border-border bg-card px-3 text-base placeholder:text-muted-foreground">
+      <button class="inline-flex h-11 items-center gap-2 rounded-md bg-primary px-4 font-medium text-primary-foreground">{{ icon("search") }}<span class="sr-only">Проверить</span></button>
+    </form>
+    <div class="out mt-4" aria-live="polite"></div>
+  </section>
+
+  <section id="tab-vak" role="tabpanel" class="panel hidden">
+    <form data-form="vak" class="flex gap-2">
+      <label class="sr-only" for="q-vak">Код специальности</label>
+      <input id="q-vak" name="code" required maxlength="100" autocomplete="off" placeholder="Код, например 1.2.2" inputmode="decimal" enterkeyhint="search"
+        class="h-11 min-w-0 flex-1 rounded-md border border-border bg-card px-3 text-base placeholder:text-muted-foreground">
+      <button class="h-11 rounded-md bg-primary px-4 font-medium text-primary-foreground">Рейтинг</button>
+    </form>
+    <p class="mt-2 text-sm text-muted-foreground">Журналы перечня по сводному рейтингу: уровень Белого списка, квартиль, статьи в OpenAlex.</p>
+    <div class="out mt-4" aria-live="polite"></div>
+  </section>
+
+  <section id="tab-eligible" role="tabpanel" class="panel hidden">
+    <form data-form="eligible" class="grid gap-2">
+      <input name="q" required maxlength="300" autocomplete="off" placeholder="Журнал: название или ISSN" aria-label="Журнал"
+        class="h-11 rounded-md border border-border bg-card px-3 text-base placeholder:text-muted-foreground">
+      <div class="grid grid-cols-2 gap-2">
+        <input name="when" required maxlength="40" autocomplete="off" placeholder="Когда: 03.2024" aria-label="Когда вышла статья"
+          class="h-11 min-w-0 rounded-md border border-border bg-card px-3 text-base placeholder:text-muted-foreground">
+        <input name="code" maxlength="100" autocomplete="off" placeholder="Код: 1.2.2" inputmode="decimal" aria-label="Специальность"
+          class="h-11 min-w-0 rounded-md border border-border bg-card px-3 text-base placeholder:text-muted-foreground">
+      </div>
+      <button class="h-11 rounded-md bg-primary font-medium text-primary-foreground">Проверить</button>
+    </form>
+    <div class="out mt-4" aria-live="polite"></div>
+  </section>
+
+  <section id="tab-match" role="tabpanel" class="panel hidden">
+    <form data-form="match" class="grid gap-2">
+      <label class="sr-only" for="q-match">Название и аннотация статьи</label>
+      <textarea id="q-match" name="text" required rows="6" maxlength="100000" placeholder="Название и аннотация статьи"
+        class="rounded-md border border-border bg-card px-3 py-2 text-base placeholder:text-muted-foreground"></textarea>
+      <div class="grid grid-cols-[1fr_auto] gap-2">
+        <input name="code" maxlength="100" autocomplete="off" placeholder="Сузить кодом (необязательно)" inputmode="decimal" aria-label="Код специальности"
+          class="h-11 min-w-0 rounded-md border border-border bg-card px-3 text-base placeholder:text-muted-foreground">
+        <button class="h-11 rounded-md bg-primary px-4 font-medium text-primary-foreground">Подобрать</button>
+      </div>
+    </form>
+    <p class="mt-2 text-sm text-muted-foreground">Текст обрабатывается на этом сервере и никуда дальше не уходит.</p>
+    <div class="out mt-4" aria-live="polite"></div>
+  </section>
+
+  <p class="mt-10 text-center text-xs text-muted-foreground"><a class="underline underline-offset-4" href="{{ url_for('index') }}">Полная версия сайта</a></p>
+</div>
+<script src="{{ url_for('static', filename='miniapp.js') }}" defer></script>
+</body>
+</html>

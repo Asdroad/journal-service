@@ -1,5 +1,6 @@
 @import "tailwindcss" source(none);
 @source "../templates";
+@source "./miniapp.js";
 
 /* Токены в духе shadcn/ui: сам shadcn требует React, а здесь шаблоны Jinja. */
 :root {

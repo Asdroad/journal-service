@@ -37,3 +37,10 @@ def test_api_match_takes_post_json(client):
     assert {"code", "name"} <= set(data["specialties"][0])
     assert client.post("/api/match", json={"text": "мало"}).status_code == 400
     assert client.get("/api/match").status_code == 405
+
+
+def test_mini_app_page(client):
+    page = client.get("/app").text
+    for tab in ("Журнал", "ВАК", "Засчитается", "Подбор"):
+        assert f">{tab}</button>" in page
+    assert "telegram-web-app.js" in page and "/static/miniapp.js" in page

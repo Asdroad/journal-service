@@ -296,6 +296,10 @@ def create_app(whitelist: WhitelistClient | None = None, vak: VakList | None = N
 
         return jsonify(spec(request.script_root or "/"))
 
+    @app.get("/app")
+    def mini_app():
+        return render_template("miniapp.html")
+
     @app.get("/docs")
     def docs_page():
         return render_template("docs.html")
