@@ -93,6 +93,7 @@ class Card:
     quartiles: list[Quartile] = field(default_factory=list)
     saved_on: str | None = None  # сайт не ответил: показана копия от этой даты
     levels: dict[int, int] = field(default_factory=dict)  # уровень по годам утверждения списка
+    list_years: tuple[int, ...] = ()  # все годы, за которые API отвечал, в том числе без уровня
 
     @property
     def url(self) -> str:
@@ -222,11 +223,9 @@ def parse_quartiles(html: str) -> list[Quartile]:
 
 def apply_level(card: Card, data: dict) -> None:
     """Дополнить карточку ответом API: последний утверждённый уровень и отметки."""
-    levels = {
-        int(m[1]): value
-        for key, value in data.items()
-        if (m := re.fullmatch(r"level_(\d{4})", key)) and value is not None
-    }
+    years = {int(m[1]): value for key, value in data.items() if (m := re.fullmatch(r"level_(\d{4})", key))}
+    card.list_years = tuple(sorted(years))
+    levels = {year: value for year, value in years.items() if value is not None}
     if levels:
         card.level_year = max(levels)
         card.level = levels[card.level_year]
