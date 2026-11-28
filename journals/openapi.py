@@ -33,6 +33,45 @@ LEVEL = {"type": "object", "nullable": True, "description": "null — журна
          "properties": {"id": INT, "level": NINT, "year": NINT, "excluded": NSTR}}
 
 PATHS: dict[str, dict] = {
+    "/api/eligible": {"get": {
+        "tags": ["Статья"],
+        "summary": "Засчитается ли публикация: журнал, дата выхода статьи, специальность",
+        "parameters": [_query("q", "Журнал: название или ISSN", "2307-8162"),
+                       _query("when", "Когда вышла статья: год, месяц или день", "03.2024"),
+                       _query("code", "Код специальности; без него — любая запись перечня", "1.2.2", False)],
+        "responses": {
+            "200": _ok("Вердикты по перечню ВАК и Белому списку", {"type": "object", "properties": {
+                "journal": NSTR, "period": STR, "codes": {"type": "array", "items": STR},
+                "as_of": {"type": "string", "format": "date"},
+                "vak": {"type": "object", "properties": {
+                    "status": {"type": "string", "enum": ["yes", "part", "other", "no", "not_listed", "unknown"]},
+                    "codes_then": {"type": "array", "items": STR}, "note": STR,
+                    "periods": {"type": "array", "items": {"type": "object", "properties": {
+                        "code": STR, "start": NSTR, "end": NSTR}}}}},
+                "white_list": {"type": "object", "properties": {
+                    "status": {"type": "string", "enum": ["in", "part", "not_yet", "excluded", "not_in", "unknown"]},
+                    "level": NINT, "level_year": NINT, "note": STR}}}}),
+            "400": _error("Нет журнала, дата или код не распознаны"),
+        }}},
+    "/api/match": {"post": {
+        "tags": ["Статья"],
+        "summary": "Подбор журнала по аннотации",
+        "description": "POST, чтобы неопубликованный текст не попадал в адрес и журналы сервера. Текст никуда "
+                       "дальше сервера не уходит.",
+        "requestBody": {"required": True, "content": {"application/json": {
+            "schema": {"type": "object", "required": ["text"], "properties": {
+                "text": {"type": "string", "description": "название и аннотация статьи"},
+                "code": {"type": "string", "description": "сузить кодом специальности"}}},
+            "example": {"text": "Нейросетевые методы обнаружения кибератак в промышленных сетях"}}}},
+        "responses": {
+            "200": _ok("Специальности и журналы", {"type": "object", "properties": {
+                "specialties": {"type": "array", "items": {"type": "object", "properties": {"code": STR, "name": STR}}},
+                "synonyms": {"type": "array", "items": STR}, "known": INT, "total": INT,
+                "journals": {"type": "array", "items": {"type": "object", "properties": {
+                    "title": STR, "issn": ISSNS, "codes": {"type": "array", "items": STR},
+                    "reasons": {"type": "array", "items": STR}, "theme": {"type": "array", "items": STR}}}}}}),
+            "400": _error("Слишком короткий текст или неверный код"),
+        }}},
     "/api/journal": {"get": {
         "tags": ["Журнал"],
         "summary": "Паспорт журнала: Белый список, уровень, квартили и специальности ВАК",

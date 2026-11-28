@@ -384,6 +384,45 @@ def create_app(whitelist: WhitelistClient | None = None, vak: VakList | None = N
              "parts": [{"name": p.name, "text": p.text, "points": p.points} for p in r.parts]}
             for r in rated_hits(codes, science)])
 
+    @app.get("/api/eligible")
+    def api_eligible():
+        from journals.eligibility import check_vak, check_whitelist, parse_when
+
+        query = request.args.get("q", "").strip()[:300]
+        period = parse_when(request.args.get("when", "").strip()[:40])
+        raw_code = request.args.get("code", "").strip()[:100]
+        codes = parse_codes(raw_code)
+        if not query or period is None or (raw_code and not codes):
+            return jsonify(error="нужны q (журнал), when (2024, 03.2024 или 15.03.2024) и, по желанию, code"), 400
+        found = passport.build(whitelist, vak, query)
+        verdict = check_vak(found.vak, period, codes, vak.index.as_of)
+        wl = check_whitelist(found.card, period, found.source_down)
+        iso = lambda d: d.isoformat() if d else None  # noqa: E731
+        return jsonify(
+            journal=found.vak.title if found.vak else (found.card.title if found.card else None),
+            period=period.label, codes=codes, as_of=vak.index.as_of.isoformat(),
+            vak={"status": verdict.status, "codes_then": verdict.codes_then, "note": verdict.note,
+                 "periods": [{"code": s.code, "start": iso(s.start), "end": iso(s.end)} for s in verdict.periods]},
+            white_list={"status": wl.status, "level": wl.level, "level_year": wl.level_year, "note": wl.note})
+
+    @app.post("/api/match")
+    def api_match():
+        # POST: неопубликованная аннотация не должна оседать в адресной строке и журналах сервера.
+        body = request.get_json(silent=True) or {}
+        text = str(body.get("text", ""))[:MAX_TEXT]
+        raw_code = str(body.get("code", "")).strip()[:100]
+        codes = parse_codes(raw_code)
+        if len(set(terms(text))) < MIN_WORDS:
+            return jsonify(error="слишком мало слов по теме: пришлите аннотацию целиком"), 400
+        if raw_code and not codes:
+            return jsonify(error="код специальности не распознан"), 400
+        result = vak.index.matcher.match(text, codes)
+        return jsonify(
+            specialties=[{"code": m.info.code, "name": m.info.name} for m in result.specialties],
+            synonyms=result.synonyms, known=result.known, total=result.total,
+            journals=[{"title": m.record.title, "issn": list(m.record.issns), "codes": m.codes,
+                       "reasons": m.reasons, "theme": m.theme} for m in result.journals])
+
     @app.get("/api/specialties")
     def api_specialties():
         query = request.args.get("q", "").strip()[:200]

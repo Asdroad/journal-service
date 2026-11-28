@@ -1,0 +1,39 @@
+"""JSON для Mini App: «засчитается ли» и подбор журнала."""
+
+from datetime import date
+
+import pytest
+
+from journals.vak import VakList, parse_rows, save
+from test_interfaces import CARD, FakeWhitelist
+from test_vak import ROWS
+from web import create_app
+
+
+@pytest.fixture
+def client(tmp_path):
+    save(parse_rows(ROWS), date(2026, 2, 11), tmp_path / "v.sqlite")
+    return create_app(FakeWhitelist(card=CARD), VakList(tmp_path / "v.sqlite")).test_client()
+
+
+def test_api_eligible(client):
+    data = client.get("/api/eligible?q=2307-8162&when=03.2024&code=1.2.2").json
+    assert data["journal"] == "International Journal of Open Information Technologies"
+    assert data["period"] == "03.2024" and data["vak"]["status"] == "yes"
+    assert data["vak"]["periods"][0] == {"code": "1.2.2", "start": "2022-02-01", "end": None}
+    assert data["white_list"]["status"] == "not_yet"  # включён в Белый список только 09.09.2025
+
+
+def test_api_eligible_errors(client):
+    assert client.get("/api/eligible?q=2307-8162").status_code == 400
+    assert client.get("/api/eligible?q=2307-8162&when=вчера").status_code == 400
+    assert client.get("/api/eligible?q=2307-8162&when=2024&code=abc").status_code == 400
+
+
+def test_api_match_takes_post_json(client):
+    text = "Математическое моделирование и программное обеспечение для информационных технологий"
+    data = client.post("/api/match", json={"text": text}).json
+    assert data["journals"] and data["journals"][0]["issn"]
+    assert {"code", "name"} <= set(data["specialties"][0])
+    assert client.post("/api/match", json={"text": "мало"}).status_code == 400
+    assert client.get("/api/match").status_code == 405
