@@ -21,8 +21,10 @@ from aiogram.types import (
     InlineKeyboardMarkup,
     KeyboardButton,
     LinkPreviewOptions,
+    MenuButtonWebApp,
     Message,
     ReplyKeyboardMarkup,
+    WebAppInfo,
 )
 from dotenv import load_dotenv
 
@@ -258,6 +260,24 @@ async def eligible(message: Message, command: CommandObject) -> None:
     await message.answer(text.eligible_message(
         title, period, codes, check_vak(found.vak, period, codes, index.as_of),
         check_whitelist(found.card, period, found.source_down), index.as_of))
+
+
+def webapp_url() -> str | None:
+    """Адрес Mini App из .env. Telegram открывает приложения только по https."""
+    base = (os.getenv("WEBAPP_URL") or "").strip().rstrip("/")
+    return f"{base}/app" if base.startswith("https://") else None
+
+
+@router.message(Command("app"))
+async def open_app(message: Message) -> None:
+    url = webapp_url()
+    if url:
+        await message.answer(text.APP_OPEN, reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
+            InlineKeyboardButton(text="Открыть приложение", web_app=WebAppInfo(url=url))]]))
+    elif os.getenv("WEBAPP_URL"):
+        await message.answer(text.APP_NOT_HTTPS)
+    else:
+        await message.answer(text.APP_NO_URL)
 
 
 @router.message(Command("orcid"))
@@ -539,6 +559,10 @@ async def main() -> None:
     )
     dispatcher = Dispatcher()
     dispatcher.include_router(router)
+    if webapp_url():
+        # Кнопка слева от поля ввода открывает приложение в любом чате с ботом.
+        await bot.set_chat_menu_button(menu_button=MenuButtonWebApp(
+            text="Приложение", web_app=WebAppInfo(url=webapp_url())))
     watchlist_or_open()
     checker = asyncio.create_task(watch_loop(bot))
     try:

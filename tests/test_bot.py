@@ -230,3 +230,15 @@ def test_orcid_command(talk, monkeypatch):
     assert "Засчитываются: 1 из 2" in found.text and "✅" in found.text and "Моя статья" in found.text
     assert "/orcid 0000-0002-1825-0097" in help_.text
     assert "нет" in missing.text
+
+
+def test_app_command_needs_https_address(talk, monkeypatch):
+    monkeypatch.delenv("WEBAPP_URL", raising=False)
+    no_url, = talk("/app")
+    assert "WEBAPP_URL" in no_url.text and no_url.reply_markup is None
+    monkeypatch.setenv("WEBAPP_URL", "http://127.0.0.1:5050")
+    insecure, = talk("/app")
+    assert "https" in insecure.text and insecure.reply_markup is None
+    monkeypatch.setenv("WEBAPP_URL", "https://example.test/")
+    good, = talk("/app")
+    assert good.reply_markup.inline_keyboard[0][0].web_app.url == "https://example.test/app"
