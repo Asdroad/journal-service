@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>Настройки: проверка научных журналов</title>
+  <style>
+    body { font: 14px/1.5 system-ui, sans-serif; margin: 24px; max-width: 32rem; color: #1b2230; }
+    input { width: 100%; padding: 6px 8px; font: inherit; box-sizing: border-box; }
+    button { margin-top: 10px; padding: 6px 14px; font: inherit; }
+    p.note { color: #5d6779; }
+  </style>
+</head>
+<body>
+  <label>Адрес сервиса<br><input id="server" placeholder="http://127.0.0.1:5050"></label>
+  <button id="save" type="button">Сохранить</button>
+  <p class="note" id="state">Расширение спрашивает только этот адрес. Страница сканируется, лишь когда вы нажимаете на значок расширения.</p>
+  <script src="options.js"></script>
+</body>
+</html>

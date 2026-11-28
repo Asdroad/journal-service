@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Проверка научных журналов",
+  "version": "1.0",
+  "description": "Значки «в ВАК по 1.2.2 · уровень 2» рядом с ISSN на открытой странице. Данные — с вашего локального сервиса.",
+  "action": { "default_title": "Найти журналы на странице" },
+  "background": { "service_worker": "background.js" },
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": ["http://127.0.0.1/*", "http://localhost/*"],
+  "options_page": "options.html"
+}
