@@ -362,13 +362,24 @@ class WhitelistClient:
         apply_level(card, data)
         return Level(card.id, card.level, card.level_year, card.excluded)
 
-    def cached_level(self, issn: str):
-        """Уровень из сохранённого ответа, без сети: Level, None (нет в списке) или "unknown"."""
-        key = f"/api/record-sources/{issn}/level?{sorted({}.items())}"
+    def _cached(self, path: str, params: dict | None = None) -> Page | None:
+        """Сохранённый ответ любой давности, без сети."""
+        key = f"{path}?{sorted((params or {}).items())}"
         page = (self._cache.get(key) or (None, None))[1]
         if page is None and self._disk:
             saved = self._disk.get(key)
             page = saved[1] if saved else None
+        return page
+
+    def cached_quartiles(self, journal_id: int) -> list[Quartile] | None:
+        """Квартили из сохранённой карточки; None — карточку ещё не открывали."""
+        page = self._cached(f"/ru/record-sources/quartiles/{journal_id}/",
+                            {"sort": "Year", "order": "Desc", "pagesize": "100"})
+        return parse_quartiles(page.text) if page and page.status_code == 200 else None
+
+    def cached_level(self, issn: str):
+        """Уровень из сохранённого ответа, без сети: Level, None (нет в списке) или "unknown"."""
+        page = self._cached(f"/api/record-sources/{issn}/level")
         if page is None:
             return "unknown"
         if page.status_code != 200:
