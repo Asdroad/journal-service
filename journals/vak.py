@@ -316,6 +316,17 @@ class VakList:
             return db.execute("SELECT journals FROM meta").fetchone()[0]
 
 
+def _semantic(index):
+    """Смысловой слой подбора, если собран (make embeddings) и стоит fastembed; иначе None."""
+    if os.getenv("JOURNALS_NO_SEMANTIC") == "1":
+        return None
+    try:
+        from .semantic import load
+    except ImportError:  # нет numpy — нет и слоя
+        return None
+    return load(index)
+
+
 # --- поиск поверх загруженного перечня -------------------------------------------------
 
 # Записи действуют с 28.12.2018; раньше перечень существовал, но в этом файле его нет.
@@ -447,7 +458,7 @@ class VakIndex:
 
         # Действующие записи зависят от даты, поэтому словарь живёт один день.
         if self._matcher is None or self._matcher[0] != date.today():
-            self._matcher = (date.today(), Matcher(self, articles=load_titles()))
+            self._matcher = (date.today(), Matcher(self, articles=load_titles(), semantic=_semantic(self)))
         return self._matcher[1]
 
     def names(self, codes: list[str]) -> list[SpecialtyInfo]:

@@ -118,8 +118,9 @@ class Matcher:
     ARTICLE_WEIGHT = 0.15
 
     def __init__(self, index: VakIndex, exclude: int | None = None,
-                 articles: dict[str, list[str]] | None = None):
+                 articles: dict[str, list[str]] | None = None, semantic=None):
         self._index = index
+        self._semantic = semantic  # journals.semantic.Semantic или None
         self._infos = {i.code: i for i in index.directory()}
         self._active, self._titles = {}, {}
         # Чем журнал отличается от соседей по специальности: в скольких его статьях есть слово.
@@ -170,11 +171,25 @@ class Matcher:
         # «минеральные удобрения» минералогии. Параметры подобраны на 300 журналах и проверены
         # на других 400: верная специальность в первой пятёрке у 72%.
         query = {t: 1 + math.log(n) for t, n in Counter(terms(expand(text)[0])).items()}
-        scored = (
-            SpecialtyMatch(self._infos[code], sum(w * vector.get(t, 0) for t, w in query.items()))
-            for code, vector in self._vectors.items()
-        )
+        scores = {code: sum(w * vector.get(t, 0) for t, w in query.items())
+                  for code, vector in self._vectors.items()}
+        if self._semantic is not None:
+            scores = self._mix(scores, self._semantic.specialty_scores(text))
+        scored = (SpecialtyMatch(self._infos[code], score) for code, score in scores.items())
         return sorted((m for m in scored if m.score > 0), key=lambda m: (-m.score, m.info.code))
+
+    @staticmethod
+    def _mix(tfidf: dict[str, float], meaning: dict[str, float]) -> dict[str, float]:
+        """Обе шкалы приводятся к 0…1 по этому запросу и складываются пополам."""
+        from .semantic import TFIDF_SHARE
+
+        top = max(tfidf.values(), default=0) or 1
+        low, high = min(meaning.values(), default=0), max(meaning.values(), default=0)
+        spread = (high - low) or 1
+        return {code: TFIDF_SHARE * tfidf.get(code, 0) / top
+                + (1 - TFIDF_SHARE) * (meaning[code] - low) / spread if code in meaning else
+                TFIDF_SHARE * tfidf.get(code, 0) / top
+                for code in tfidf}
 
     def match(self, text: str, codes: list[str] = (), science: str | None = None,
               limit: int = TOP) -> MatchResult:
