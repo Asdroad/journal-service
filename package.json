@@ -2,10 +2,12 @@
   "private": true,
   "description": "Сборка стилей: npm install один раз, затем npm run css после правки шаблонов",
   "scripts": {
-    "css": "tailwindcss -i static/app.src.css -o static/app.css --minify"
+    "css": "tailwindcss -i static/app.src.css -o static/app.css --minify",
+    "swagger": "cp node_modules/swagger-ui-dist/swagger-ui-bundle.js node_modules/swagger-ui-dist/swagger-ui.css node_modules/swagger-ui-dist/LICENSE static/swagger/"
   },
   "devDependencies": {
     "@tailwindcss/cli": "4.1.18",
+    "swagger-ui-dist": "5.17.14",
     "tailwindcss": "4.1.18"
   }
 }
