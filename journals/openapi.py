@@ -82,6 +82,23 @@ PATHS: dict[str, dict] = {
             "400": _error("Код не распознан"),
             "503": _error("Перечень ВАК не загружен"),
         }}},
+    "/api/rating": {"get": {
+        "tags": ["Перечень ВАК"],
+        "summary": "Сводный рейтинг журналов специальности",
+        "description": "Баллы за уровень Белого списка (до 4), лучший квартиль (до 3) и свежие статьи в OpenAlex (1). "
+                       "Только по сохранённым ответам РЦНИ: points = null значит «данных нет», а не ноль.",
+        "parameters": [_query("code", "Код или коды специальностей", "1.2.2"),
+                       _query("science", "Отрасль науки", "технические", False)],
+        "responses": {
+            "200": _ok("Журналы по убыванию баллов", {"type": "object", "properties": {
+                "code": STR, "as_of": {"type": "string", "format": "date"},
+                "journals": {"type": "array", "items": {"type": "object", "properties": {
+                    "place": INT, "title": STR, "issn": ISSNS, "score": {"type": "number"},
+                    "complete": {"type": "boolean"},
+                    "parts": {"type": "array", "items": {"type": "object", "properties": {
+                        "name": STR, "text": STR, "points": {"type": "number", "nullable": True}}}}}}}}}),
+            "400": _error("Код не распознан"),
+        }}},
     "/api/specialties": {"get": {
         "tags": ["Перечень ВАК"],
         "summary": "Справочник специальностей: поиск по словам названия",

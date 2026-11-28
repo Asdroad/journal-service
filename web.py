@@ -81,6 +81,23 @@ def create_app(whitelist: WhitelistClient | None = None, vak: VakList | None = N
             hits=catalog.by_codes(codes, science) if codes else [],
             found=catalog.find_specialties(raw) if raw and not codes else [])
 
+    def rated_hits(codes, science):
+        from journals.openalex import load_titles
+        from journals.rating import rate
+
+        return rate(vak.index.by_codes(codes, science), whitelist, load_titles())
+
+    @app.get("/rating")
+    def rating_page():
+        from journals.rating import MAX_SCORE, VISIBLE_ARTICLES
+
+        raw = request.args.get("code", "").strip()[:100]
+        codes, _, science = selection()
+        rated = rated_hits(codes, science) if codes else []
+        return render_template("rating.html", tab="vak", codes=codes, bad_code=bool(raw and not codes),
+                               names=vak.index.names(codes), rated=rated, max_score=MAX_SCORE,
+                               visible=VISIBLE_ARTICLES, complete=sum(r.complete for r in rated))
+
     @app.get("/vak.csv")
     def vak_download():
         codes, _, science = selection()
@@ -256,6 +273,17 @@ def create_app(whitelist: WhitelistClient | None = None, vak: VakList | None = N
         hits = vak.index.by_codes(codes, science)
         return jsonify(code="+".join(codes), science=science, as_of=vak.index.as_of.isoformat(),
                        total=len(hits), journals=[{"title": h.title, "issn": h.issns} for h in hits])
+
+    @app.get("/api/rating")
+    def api_rating():
+        codes, _, science = selection()
+        if not codes:
+            return jsonify(error="нужен параметр code вида 1.2.2"), 400
+        return jsonify(code="+".join(codes), as_of=vak.index.as_of.isoformat(), journals=[
+            {"place": r.place, "title": r.hit.title, "issn": r.hit.issns, "score": r.score,
+             "complete": r.complete,
+             "parts": [{"name": p.name, "text": p.text, "points": p.points} for p in r.parts]}
+            for r in rated_hits(codes, science)])
 
     @app.get("/api/specialties")
     def api_specialties():
