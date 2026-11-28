@@ -56,3 +56,15 @@ def test_radial_layout_starts_at_the_top_and_scales_lines(index):
     nodes = radial(neighbors(index, "1.2.2", today=TODAY))
     assert (nodes[0].x, nodes[0].y) == (180, 45)
     assert nodes[0].width == 8 and all(1.5 <= n.width <= 8 for n in nodes)
+
+
+def test_overlap_page(tmp_path):
+    from test_interfaces import FakeWhitelist
+    from web import create_app
+
+    vak.save(vak.parse_rows(ROWS), date(2026, 11, 2), tmp_path / "w.sqlite")
+    client = create_app(FakeWhitelist(), vak.VakList(tmp_path / "w.sqlite")).test_client()
+    page = client.get("/overlap?code=1.2.2").text
+    assert "1.2.2 Моделирование" in page and "/overlap?code=2.3.1" in page and "code=1.2.2%2B2.3.1" in page
+    assert "нет" in client.get("/overlap?code=9.9.9").text
+    assert "Самые тесные пары" in client.get("/overlap").text

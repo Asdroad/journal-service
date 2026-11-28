@@ -25,7 +25,7 @@
   <div class="flex flex-wrap items-end justify-between gap-3">
     <div class="min-w-0"><h2 class="text-xl font-semibold">{{ "Специальность" if codes | length == 1 else "Специальности" }} {{ codes | join(" + ") }}</h2>
       {% for i in names %}<p class="mt-1 text-sm">{% if codes | length > 1 %}{{ i.code }} {% endif %}{{ i.name }}</p>{% endfor %}
-      <p class="mt-1 text-sm text-muted-foreground">Журналов{% if codes | length > 1 %}, подходящих под все коды{% endif %}: {{ hits | length }}. Перечень на {{ as_of.strftime("%d.%m.%Y") }}. <a class="text-primary underline underline-offset-4" href="{{ url_for('changes_page', code=codes | join('+')) }}">Изменения</a></p></div>
+      <p class="mt-1 text-sm text-muted-foreground">Журналов{% if codes | length > 1 %}, подходящих под все коды{% endif %}: {{ hits | length }}. Перечень на {{ as_of.strftime("%d.%m.%Y") }}. <a class="text-primary underline underline-offset-4" href="{{ url_for('changes_page', code=codes | join('+')) }}">Изменения</a>{% if codes | length == 1 %} · <a class="text-primary underline underline-offset-4" href="{{ url_for('overlap_page', code=codes[0]) }}">Соседние специальности</a>{% endif %}</p></div>
   </div>
   {% if sciences | length > 1 %}
   <nav class="mt-4 flex flex-wrap gap-2 text-sm" aria-label="Отрасль науки">

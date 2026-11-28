@@ -206,6 +206,21 @@ def create_app(whitelist: WhitelistClient | None = None, vak: VakList | None = N
                            as_of=vak.index.as_of)
         return render_template("eligible.html", **context)
 
+    @app.get("/overlap")
+    def overlap_page():
+        from journals.overlap import neighbors, radial, top_pairs
+        from journals.vak import normalize_code
+
+        raw = request.args.get("code", "").strip()[:20]
+        catalog = vak.index
+        code = normalize_code(raw) if raw else None
+        found = neighbors(catalog, code) if code else None
+        directory = catalog.directory()
+        return render_template("overlap.html", tab="stats", raw=raw, found=found,
+                               nodes=radial(found) if found else [], directory=directory,
+                               pairs=[] if raw else top_pairs(catalog),
+                               names={i.code: i.name for i in directory})
+
     @app.get("/stats")
     def stats_page():
         from journals import stats

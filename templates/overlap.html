@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Пересечения специальностей{% endblock %}
+{% block main %}
+<form action="{{ url_for('overlap_page') }}" class="flex flex-col gap-2 sm:flex-row sm:items-end">
+  <label class="flex-1 text-sm font-medium">Специальность
+    <input name="code" value="{{ raw }}" required maxlength="20" autocomplete="off" list="codes" placeholder="1.2.2"
+      class="mt-2 h-11 w-full rounded-md border border-border bg-card px-3 text-base font-normal placeholder:text-muted-foreground">
+  </label>
+  <button class="inline-flex h-11 items-center justify-center rounded-md bg-primary px-5 font-medium text-primary-foreground hover:opacity-90">Показать соседей</button>
+  <datalist id="codes">{% for i in directory %}<option value="{{ i.code }}">{{ i.name }}</option>{% endfor %}</datalist>
+</form>
+
+{% if raw and not found %}
+<p class="mt-8 rounded-lg border border-border bg-card p-5 text-warn">Такой действующей специальности в перечне нет. Код — три числа через точку, например 1.2.2.</p>
+{% elif found %}
+<section class="mt-8">
+  <h2 class="text-xl font-semibold">{{ found.code }} {{ found.name }}</h2>
+  <p class="mt-1 text-sm text-muted-foreground">Журналов в перечне: {{ found.total }}. Ниже специальности, с которыми у неё больше всего общих журналов: такой журнал засчитывается по обеим. Толщина линии — число общих журналов; нажмите на кружок, чтобы перейти к его соседям.</p>
+  {% if nodes %}
+  <svg class="mx-auto mt-4 block w-full max-w-md" viewBox="0 0 360 360" role="img"
+       aria-label="Соседи {{ found.code }}: {% for n in nodes %}{{ n.neighbor.code }} — {{ n.neighbor.shared }}{% if not loop.last %}, {% endif %}{% endfor %}">
+    {% for n in nodes %}<line x1="180" y1="180" x2="{{ n.x }}" y2="{{ n.y }}" stroke="var(--chart)" stroke-opacity="0.55" stroke-width="{{ n.width }}" stroke-linecap="round"/>{% endfor %}
+    {% for n in nodes %}
+    {% set tip = "%s %s: общих журналов %d — %d%% от %s" | format(n.neighbor.code, n.neighbor.name, n.neighbor.shared, (100 * n.neighbor.share) | round | int, found.code) %}
+    <a href="{{ url_for('overlap_page', code=n.neighbor.code) }}" data-tip="{{ tip }}" aria-label="{{ tip }}">
+      <circle cx="{{ n.x }}" cy="{{ n.y }}" r="25" fill="var(--card)" stroke="var(--chart)" stroke-width="2"/>
+      <text x="{{ n.x }}" y="{{ n.y - 2 }}" text-anchor="middle" font-size="11" font-weight="600" fill="var(--foreground)">{{ n.neighbor.code }}</text>
+      <text x="{{ n.x }}" y="{{ n.y + 12 }}" text-anchor="middle" font-size="10" fill="var(--muted-foreground)">{{ n.neighbor.shared }}</text>
+    </a>
+    {% endfor %}
+    <circle cx="180" cy="180" r="32" fill="var(--chart)" stroke="var(--card)" stroke-width="2"/>
+    <text x="180" y="178" text-anchor="middle" font-size="12" font-weight="600" fill="#fff">{{ found.code }}</text>
+    <text x="180" y="193" text-anchor="middle" font-size="10" fill="#fff">{{ found.total }}</text>
+  </svg>
+  <p class="text-center text-xs text-muted-foreground">В кружке — код и число журналов: у центра всего, у соседей общих.</p>
+
+  <ol class="mt-6 divide-y divide-border overflow-hidden rounded-lg border border-border bg-card text-sm">
+    {% for n in found.items %}
+    <li class="grid grid-cols-[4.5rem_1fr] gap-x-3 px-4 py-3 sm:grid-cols-[4.5rem_1fr_11rem]">
+      <a class="font-medium text-primary tabular-nums underline-offset-4 hover:underline" href="{{ url_for('overlap_page', code=n.code) }}">{{ n.code }}</a>
+      <span>{{ n.name }}</span>
+      <span class="col-start-2 mt-1 flex items-center gap-2 sm:col-start-3 sm:mt-0">
+        <span class="h-2 flex-1 overflow-hidden rounded-full bg-muted"><span class="block h-full rounded-full bg-chart" style="width: {{ '%.1f' | format(100 * n.share) }}%"></span></span>
+        <a class="w-20 whitespace-nowrap text-right tabular-nums underline-offset-4 hover:underline" title="Журналы, подходящие под обе специальности" href="{{ url_for('vak_page', code=found.code ~ '+' ~ n.code) }}">{{ n.shared }} · {{ (100 * n.share) | round | int }}%</a>
+      </span>
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}<p class="mt-4 rounded-lg border border-border bg-card p-5">Общих журналов с другими специальностями нет.</p>{% endif %}
+</section>
+{% else %}
+<section class="mt-8">
+  <h2 class="text-lg font-semibold">Самые тесные пары по всему перечню</h2>
+  <p class="mt-1 text-sm text-muted-foreground">Число журналов, действующих сразу по обеим специальностям. Нажмите на число — откроется список этих журналов.</p>
+  <ol class="mt-4 divide-y divide-border overflow-hidden rounded-lg border border-border bg-card text-sm">
+    {% for a, b, n in pairs %}
+    <li class="grid grid-cols-[1fr_auto] gap-x-3 px-4 py-3">
+      <span><a class="font-medium text-primary underline-offset-4 hover:underline" href="{{ url_for('overlap_page', code=a) }}">{{ a }}</a> {{ names.get(a, "") }}<br>
+        <a class="font-medium text-primary underline-offset-4 hover:underline" href="{{ url_for('overlap_page', code=b) }}">{{ b }}</a> {{ names.get(b, "") }}</span>
+      <a class="self-center font-semibold tabular-nums underline-offset-4 hover:underline" href="{{ url_for('vak_page', code=a ~ '+' ~ b) }}">{{ n }}</a>
+    </li>
+    {% endfor %}
+  </ol>
+</section>
+{% endif %}
+{% endblock %}
