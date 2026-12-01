@@ -90,3 +90,20 @@ def test_passport_shows_history(tmp_path):
     page = create_app(FakeWhitelist(card=card), VakList(tmp_path / "v.sqlite")).test_client().get("/?q=x").text
     assert "История журнала" in page and "2023: уровень 3" in page
     assert "1.2.2 Математическое моделирование" in page and "по сей день" in page
+
+
+def test_table_dates_do_not_break_on_narrow_screens(tmp_path):
+    # На телефоне дата в таблице под графиком рвалась как «01.02.202 2»: каждая дата — одним куском.
+    import re
+
+    from test_interfaces import FakeWhitelist, ROWS
+    from journals.vak import VakList, parse_rows, save
+    from web import create_app
+
+    save(parse_rows(ROWS), date(2026, 2, 11), tmp_path / "v.sqlite")
+    page = create_app(FakeWhitelist(card=Card(7, "Журнал", ["2307-8162"])),
+                      VakList(tmp_path / "v.sqlite")).test_client().get("/?q=x").text
+    table = page[page.index("Те же данные таблицей"):]
+    dates = re.findall(r"\d{2}\.\d{2}\.\d{4}", table)
+    wrapped = re.findall(r'<span class="whitespace-nowrap">\d{2}\.\d{2}\.\d{4}</span>', table)
+    assert dates and len(wrapped) == len(dates)

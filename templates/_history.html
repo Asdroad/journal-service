@@ -64,7 +64,7 @@
       <thead class="text-muted-foreground"><tr><th class="py-2 pr-3 font-medium">Что</th><th class="py-2 font-medium">Когда</th></tr></thead>
       <tbody>
         {% for p in levels %}<tr class="border-t border-border"><td class="py-1.5 pr-3">Белый список {{ p.year }}</td><td class="py-1.5">{{ p.text }}</td></tr>{% endfor %}
-        {% for t in timeline.tracks if timeline %}{% for s in t.spans %}<tr class="border-t border-border"><td class="py-1.5 pr-3">ВАК {{ t.code }} {{ t.name }}</td><td class="py-1.5 tabular-nums">{{ "дата начала не прочитана" if s.unknown_start else "с " ~ s.start.strftime("%d.%m.%Y") }} {{ "по сей день" if s.ongoing else "по " ~ s.end.strftime("%d.%m.%Y") }}</td></tr>{% endfor %}{% endfor %}
+        {% for t in timeline.tracks if timeline %}{% for s in t.spans %}<tr class="border-t border-border"><td class="py-1.5 pr-3">ВАК {{ t.code }} {{ t.name }}</td><td class="py-1.5 tabular-nums">{% if s.unknown_start %}дата начала не прочитана{% else %}с <span class="whitespace-nowrap">{{ s.start.strftime("%d.%m.%Y") }}</span>{% endif %} {% if s.ongoing %}по сей день{% else %}по <span class="whitespace-nowrap">{{ s.end.strftime("%d.%m.%Y") }}</span>{% endif %}</td></tr>{% endfor %}{% endfor %}
       </tbody>
     </table>
   </details>
