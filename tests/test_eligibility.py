@@ -144,3 +144,13 @@ def test_page_unknown_journal(tmp_path):
     by_issn = page(tmp_path, q="9999-9999", when="2024")
     assert "нет в загруженном перечне" in by_issn and "попробуйте ISSN" not in by_issn
     assert "попробуйте ISSN" in page(tmp_path, q="Неизвестный журнал", when="2024")
+
+
+def test_period_dates_do_not_break_on_narrow_screens(tmp_path):
+    # Общий стиль ячеек разрешает переносить слова где угодно; на телефоне дата рвалась
+    # как «01.02.202 2», а «действует» — по слогам. Даты и статус должны держаться одной строкой.
+    import re
+
+    text = page(tmp_path, CARD, q="1111-1111", when="05.2023", code="1.2.2")
+    cells = re.findall(r'<td class="([^"]*)">(?:\d{2}\.\d{2}\.\d{4}|действует|дата не читается)</td>', text)
+    assert cells and all("whitespace-nowrap" in c for c in cells)

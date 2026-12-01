@@ -39,8 +39,8 @@
     {% if vak_verdict.codes_then %}<p class="mt-4 text-sm"><span class="text-muted-foreground">Специальности журнала в этот период:</span> {% for c in vak_verdict.codes_then %}<a class="text-primary underline-offset-4 hover:underline" href="{{ url_for('vak_page', code=c) }}">{{ c }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
     {% if vak_verdict.periods %}
     <table class="mt-4 w-full text-left text-sm">
-      <thead class="text-muted-foreground"><tr><th class="py-2 pr-3 font-medium">Код</th><th class="py-2 pr-3 font-medium">В перечне с</th><th class="py-2 font-medium">по</th></tr></thead>
-      <tbody>{% for s in vak_verdict.periods %}<tr class="border-t border-border"><td class="py-2 pr-3">{{ s.code }} <span class="text-muted-foreground">{{ s.name }}</span></td><td class="py-2 pr-3 tabular-nums">{{ s.start.strftime("%d.%m.%Y") if s.start else "дата не читается" }}</td><td class="py-2 tabular-nums">{{ s.end.strftime("%d.%m.%Y") if s.end else "действует" }}</td></tr>{% endfor %}</tbody>
+      <thead class="text-muted-foreground"><tr><th class="py-2 pr-3 font-medium">Код</th><th class="whitespace-nowrap py-2 pr-3 font-medium">В перечне с</th><th class="py-2 font-medium">по</th></tr></thead>
+      <tbody>{% for s in vak_verdict.periods %}<tr class="border-t border-border"><td class="py-2 pr-3">{{ s.code }} <span class="text-muted-foreground">{{ s.name }}</span></td><td class="whitespace-nowrap py-2 pr-3 tabular-nums">{{ s.start.strftime("%d.%m.%Y") if s.start else "дата не читается" }}</td><td class="whitespace-nowrap py-2 tabular-nums">{{ s.end.strftime("%d.%m.%Y") if s.end else "действует" }}</td></tr>{% endfor %}</tbody>
     </table>
     {% endif %}
     <div class="mt-6 border-t border-border pt-4 text-sm">
