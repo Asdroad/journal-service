@@ -1,3 +1,4 @@
 -r requirements.txt
 pytest>=8.0
 reportlab>=4.0
+numpy>=1.26  # тесты смыслового слоя (test_semantic) работают на игрушечной модели, но с numpy
