@@ -12,6 +12,7 @@ from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import (
+    BotCommand,
     BufferedInputFile,
     CallbackQuery,
     InlineQuery,
@@ -54,6 +55,22 @@ MENU = ReplyKeyboardMarkup(
     ],
     resize_keyboard=True,
 )
+
+# Меню «/» в Telegram: без него команды знает только тот, кто прочёл /start.
+COMMANDS = [
+    BotCommand(command="start", description="Что умеет бот"),
+    BotCommand(command="journal", description="Журнал по названию или ISSN: Белый список и ВАК"),
+    BotCommand(command="vak", description="Журналы перечня ВАК по коду специальности"),
+    BotCommand(command="code", description="Найти код специальности по словам"),
+    BotCommand(command="match", description="Подобрать журнал по аннотации"),
+    BotCommand(command="ask", description="Вопрос обычным языком: тема, уровень, код"),
+    BotCommand(command="eligible", description="Засчитается ли публикация на дату выхода"),
+    BotCommand(command="orcid", description="Засчитаются ли все статьи автора по ORCID"),
+    BotCommand(command="check", description="Проверить список литературы"),
+    BotCommand(command="changes", description="Что изменилось в перечне ВАК"),
+    BotCommand(command="watching", description="Журналы, за которыми вы следите"),
+    BotCommand(command="app", description="Открыть приложение в Telegram"),
+]
 
 router = Router()
 whitelist = WhitelistClient(cache_path=DEFAULT_CACHE)
@@ -578,6 +595,7 @@ async def main() -> None:
     )
     dispatcher = Dispatcher()
     dispatcher.include_router(router)
+    await bot.set_my_commands(COMMANDS)
     if webapp_url():
         # Кнопка слева от поля ввода открывает приложение в любом чате с ботом.
         await bot.set_chat_menu_button(menu_button=MenuButtonWebApp(

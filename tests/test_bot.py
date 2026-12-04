@@ -249,3 +249,17 @@ def test_ask_command(talk, monkeypatch):
     found, help_ = talk("/ask математическое моделирование и программное обеспечение, по 1.2.2", "/ask")
     assert "Понял так" in found.text and "1.2.2" in found.text
     assert "Например" in help_.text
+
+
+def test_menu_lists_every_command_the_bot_handles():
+    # Меню «/» в Telegram было пустым: команды знал только тот, кто прочёл /start.
+    from aiogram.filters import Command
+
+    handled = set()
+    for handler in app.router.message.handlers:
+        for f in handler.filters or []:
+            if isinstance(f.callback, Command):
+                handled |= {c for c in f.callback.commands if isinstance(c, str)}
+    menu = {c.command for c in app.COMMANDS}
+    assert menu == handled - {"help"}
+    assert all(3 <= len(c.description) <= 256 for c in app.COMMANDS)
