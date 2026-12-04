@@ -1,5 +1,7 @@
 # Проверка научных журналов
 
+[![tests](https://github.com/Asdroad/journal-service/actions/workflows/tests.yml/badge.svg)](https://github.com/Asdroad/journal-service/actions/workflows/tests.yml)
+
 Веб-сервис и Telegram-бот на общей логике.
 
 **Журналы**
@@ -55,7 +57,7 @@ make run
 
 | Команда | Что делает |
 |---|---|
-| `make test` | тесты, сеть не нужна |
+| `make test` | тесты, сеть не нужна; на GitHub они же запускаются при каждом push |
 | `make import PDF=перечень.pdf` | загрузить новый выпуск перечня ВАК (около 6 минут); прежний сохраняется для сравнения |
 | `make warm` | заранее сохранить ответы РЦНИ, чтобы показ работал без сети |
 | `make openalex` | дособрать статьи журналов для подбора (~900 журналов в день без ключа) |
