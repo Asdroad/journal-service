@@ -193,7 +193,7 @@ def create_app(whitelist: WhitelistClient | None = None, vak: VakList | None = N
 
     @app.get("/changes")
     def changes_page():
-        from datetime import date, timedelta
+        from datetime import timedelta
 
         from journals.changes import compare, since_date
         from journals.vak import list_releases
