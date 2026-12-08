@@ -1,4 +1,5 @@
 from datetime import date
+from pathlib import Path
 
 from journals import stats, vak
 from journals.whitelist import Card, Level, WhitelistClient
@@ -51,7 +52,8 @@ def test_cached_level_reads_disk_without_network(tmp_path):
     client = WhitelistClient(Dead({}), cache_path=tmp_path / "c.sqlite")
     assert client.cached_level("2405-8440") == "unknown"
     from journals.whitelist import Page
-    client._disk.put("/api/record-sources/2405-8440/level?[]", Page(200, (tmp_path.parent / "x").name and open("tests/fixtures/level_8032.json").read()))
+    fixture = Path(__file__).parent / "fixtures" / "level_8032.json"
+    client._disk.put("/api/record-sources/2405-8440/level?[]", Page(200, fixture.read_text(encoding="utf-8")))
     level = client.cached_level("2405-8440")
     assert level.excluded == "11.07.2024"
 
