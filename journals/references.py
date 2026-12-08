@@ -4,7 +4,6 @@ import re
 from dataclasses import dataclass
 from datetime import date
 
-from .text import normalize_title
 from .vak import VakIndex, VakRecord, parse_issns
 
 MAX_LINES = 100
