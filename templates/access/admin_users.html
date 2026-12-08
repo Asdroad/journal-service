@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Админка — пользователи{% endblock %}
+{% block main %}
+<h2 class="flex items-center gap-2 text-xl font-semibold">{{ icon("shield") }}Пользователи</h2>
+<p class="mt-2 text-sm text-muted-foreground">Всего {{ users | length }}, из них админов {{ users | selectattr("is_admin") | list | length }}. Последнего админа понизить или удалить нельзя.</p>
+<ul class="mt-6 divide-y divide-border rounded-lg border border-border bg-card">
+  {% for u in users %}
+  <li class="flex flex-wrap items-center gap-x-4 gap-y-3 p-4">
+    <div class="min-w-0 basis-full sm:flex-1 sm:basis-0">
+      <p class="flex items-center gap-1.5 font-medium">{{ icon("shield" if u.is_admin else "user", "size-4") }}<span class="truncate">{{ u.login }}</span>{% if u.id == current_user.id %}<span class="whitespace-nowrap text-sm font-normal text-muted-foreground">· это вы</span>{% endif %}</p>
+      <p class="mt-0.5 text-sm text-muted-foreground tabular-nums">с {{ u.created }}</p>
+    </div>
+    <form method="post" action="{{ url_for('access.admin_set_role', user_id=u.id) }}" class="flex items-center gap-2">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <label class="sr-only" for="role-{{ u.id }}">Роль {{ u.login }}</label>
+      <select id="role-{{ u.id }}" name="role" class="h-10 rounded-md border border-border bg-card px-2 text-sm">
+        {% for r in roles %}<option value="{{ r }}" {% if r == u.role %}selected{% endif %}>{{ "Админ" if r == "admin" else "Пользователь" }}</option>{% endfor %}
+      </select>
+      <button class="h-10 rounded-md border border-border px-3 text-sm font-medium hover:bg-muted">Сохранить</button>
+    </form>
+    {% if u.id != current_user.id %}
+    <form method="post" action="{{ url_for('access.admin_delete', user_id=u.id) }}" onsubmit="return confirm('Удалить {{ u.login }}?')">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <button class="h-10 rounded-md px-3 text-sm font-medium text-bad hover:bg-muted">Удалить</button>
+    </form>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endblock %}
