@@ -206,3 +206,11 @@ def test_site_has_an_icon(vak):
     with client.get("/favicon.ico") as icon:
         assert icon.status_code == 200 and icon.mimetype == "image/svg+xml"
     assert 'rel="icon"' in client.get("/").text
+
+
+def test_unknown_page_is_explained_in_russian(vak):
+    # Вместо английской заглушки Flask — страница сервиса с вкладками и ссылкой на главную.
+    response = make(vak).get("/no-such-page")
+    assert response.status_code == 404
+    assert "Такой страницы нет" in response.text and 'href="/"' in response.text
+    assert "Not Found" not in response.text

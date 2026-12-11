@@ -37,6 +37,10 @@ def create_app(whitelist: WhitelistClient | None = None, vak: VakList | None = N
             return jsonify(error=str(error)), 503
         return render_template("index.html", tab="journal", query="", source_down=True), 503
 
+    @app.errorhandler(404)
+    def not_found(error):
+        return render_template("404.html"), 404
+
     @app.errorhandler(VakNotLoaded)
     def not_loaded(error):
         if request.path.startswith("/api/"):
