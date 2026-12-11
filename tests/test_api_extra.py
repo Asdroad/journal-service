@@ -44,3 +44,11 @@ def test_mini_app_page(client):
     for tab in ("Журнал", "ВАК", "Засчитается", "Подбор"):
         assert f">{tab}</button>" in page
     assert "telegram-web-app.js" in page and "/static/miniapp.js" in page
+
+
+def test_unknown_api_path_answers_json(client):
+    # Программы, которые ходят в /api/, разбирают JSON; HTML-страница на опечатку в пути их ломала.
+    response = client.get("/api/no-such-method")
+    assert response.status_code == 404 and response.is_json
+    assert "/docs" in response.json["error"]
+    assert not client.get("/no-such-page").is_json

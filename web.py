@@ -39,6 +39,8 @@ def create_app(whitelist: WhitelistClient | None = None, vak: VakList | None = N
 
     @app.errorhandler(404)
     def not_found(error):
+        if request.path.startswith("/api/"):
+            return jsonify(error="такого метода нет, список — на /docs"), 404
         return render_template("404.html"), 404
 
     @app.errorhandler(VakNotLoaded)
