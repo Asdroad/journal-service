@@ -9,7 +9,8 @@ from dataclasses import dataclass
 import requests
 
 API = "https://pub.orcid.org/v3.0/{orcid}/works"
-ORCID_RE = re.compile(r"(\d{4})-?(\d{4})-?(\d{4})-?(\d{3}[\dXx])")
+# Между группами — дефис, пробел или длинное тире: так ORCID копируется из PDF и визиток.
+ORCID_RE = re.compile(r"(\d{4})[-‐–— ]?(\d{4})[-‐–— ]?(\d{4})[-‐–— ]?(\d{3}[\dXx])")
 
 
 class OrcidNotFound(Exception):

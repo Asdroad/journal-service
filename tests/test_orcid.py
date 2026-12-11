@@ -79,3 +79,9 @@ def test_fetch_errors_are_not_mixed_up():
         fetch_works("0000-0002-1825-0097", Session(status=503))
     with pytest.raises(OrcidUnavailable):
         fetch_works("0000-0002-1825-0097", Session(error=requests.ConnectionError()))
+
+
+@pytest.mark.parametrize("text", ["0000 0002 1825 0097", "0000–0002–1825–0097", "0000—0002—1825—0097", " 0000-0002-1825-0097 "])
+def test_orcid_copied_with_spaces_or_dashes(text):
+    # Так ORCID приходит из PDF и визиток: пробелы или длинные тире вместо дефисов.
+    assert normalize_orcid(text) == "0000-0002-1825-0097"
