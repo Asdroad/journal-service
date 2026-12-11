@@ -335,6 +335,11 @@ def create_app(whitelist: WhitelistClient | None = None, vak: VakList | None = N
     def mini_app():
         return render_template("miniapp.html")
 
+    @app.get("/favicon.ico")
+    def favicon():
+        # Браузеры просят иконку по этому адресу, даже если страница указала свою.
+        return app.send_static_file("favicon.svg"), 200, {"Content-Type": "image/svg+xml"}
+
     @app.get("/docs")
     def docs_page():
         return render_template("docs.html")

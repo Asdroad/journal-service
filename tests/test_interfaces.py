@@ -198,3 +198,11 @@ def test_bot_callbacks_with_several_codes_fit():
     import bot
     keyboard = bot.vak_keyboard("+".join(["05.13.18"] * bot.MAX_CODES), 12, 300)
     assert all(len(b.callback_data.encode()) <= 64 for row in keyboard.inline_keyboard for b in row)
+
+
+def test_site_has_an_icon(vak):
+    # Браузер сам просит /favicon.ico; без иконки в журнале сервера на каждую страницу был лишний 404.
+    client = make(vak)
+    with client.get("/favicon.ico") as icon:
+        assert icon.status_code == 200 and icon.mimetype == "image/svg+xml"
+    assert 'rel="icon"' in client.get("/").text
