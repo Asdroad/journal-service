@@ -43,6 +43,12 @@ def create_app(whitelist: WhitelistClient | None = None, vak: VakList | None = N
             return jsonify(error="такого метода нет, список — на /docs"), 404
         return render_template("404.html"), 404
 
+    @app.errorhandler(500)
+    def crashed(error):
+        if request.path.startswith("/api/"):
+            return jsonify(error="внутренняя ошибка сервиса"), 500
+        return render_template("500.html"), 500
+
     @app.errorhandler(VakNotLoaded)
     def not_loaded(error):
         if request.path.startswith("/api/"):

@@ -52,3 +52,16 @@ def test_unknown_api_path_answers_json(client):
     assert response.status_code == 404 and response.is_json
     assert "/docs" in response.json["error"]
     assert not client.get("/no-such-page").is_json
+
+
+def test_crash_is_explained_without_details(client, monkeypatch):
+    # Непойманная ошибка: сайту — страница по-русски, программам — JSON, текст исключения — никому.
+    def broken(*args, **kwargs):
+        raise RuntimeError("секретная подробность")
+
+    monkeypatch.setattr("web.passport.build", broken)
+    page = client.get("/?q=2307-8162")
+    assert page.status_code == 500 and "Что-то сломалось" in page.text and 'href="/"' in page.text
+    answer = client.get("/api/journal?q=2307-8162")
+    assert answer.status_code == 500 and answer.is_json and answer.json["error"]
+    assert "секретная" not in page.text + answer.text

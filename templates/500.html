@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Ошибка сервиса{% endblock %}
+{% block main %}
+<div class="rounded-lg border border-border bg-card p-5 sm:p-7">
+  <p class="flex items-center gap-2 font-medium text-bad">{{ icon("x") }}Что-то сломалось</p>
+  <p class="mt-2 text-muted-foreground">Ошибка на стороне сервиса, ваш запрос ни при чём. Попробуйте ещё раз чуть позже или начните с <a class="text-primary underline underline-offset-4" href="{{ url_for('index') }}">проверки журнала</a>.</p>
+</div>
+{% endblock %}
