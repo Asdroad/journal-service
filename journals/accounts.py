@@ -9,6 +9,7 @@ import re
 import sqlite3
 import threading
 import time
+import weakref
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -77,6 +78,8 @@ class Accounts:
         path = path or DEFAULT_DB
         path.parent.mkdir(parents=True, exist_ok=True)
         self._db = sqlite3.connect(path, check_same_thread=False)
+        # Без явного закрытия Python 3.13+ предупреждает о каждом брошенном соединении.
+        weakref.finalize(self, self._db.close)
         self._lock = threading.Lock()
         self._clock = clock
         with self._lock, self._db:
