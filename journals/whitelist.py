@@ -9,6 +9,7 @@ import re
 import sqlite3
 import threading
 import time
+import weakref
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
 from datetime import datetime
@@ -245,6 +246,8 @@ class DiskCache:
     def __init__(self, path: Path):
         path.parent.mkdir(parents=True, exist_ok=True)
         self._db = sqlite3.connect(path, check_same_thread=False)
+        # Без явного закрытия Python 3.13+ предупреждает о каждом брошенном соединении.
+        weakref.finalize(self, self._db.close)
         self._lock = threading.Lock()
         with self._lock, self._db:
             self._db.execute(

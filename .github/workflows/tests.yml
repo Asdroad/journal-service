@@ -10,11 +10,15 @@ on:
 jobs:
   pytest:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        # Новый Python строже: о незакрытых соединениях SQLite он предупреждает, а 3.12 молчит.
+        python-version: ["3.12", "3.15"]
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-python@v7.1.0
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python-version }}
           cache: pip
           cache-dependency-path: requirements*.txt
       - uses: actions/setup-node@v7.1.0

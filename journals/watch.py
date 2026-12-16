@@ -7,6 +7,7 @@
 import json
 import sqlite3
 import threading
+import weakref
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -69,6 +70,8 @@ class Watchlist:
     def __init__(self, path: Path = DEFAULT_DB):
         path.parent.mkdir(parents=True, exist_ok=True)
         self._db = sqlite3.connect(path, check_same_thread=False)
+        # Без явного закрытия Python 3.13+ предупреждает о каждом брошенном соединении.
+        weakref.finalize(self, self._db.close)
         self._lock = threading.Lock()
         with self._lock, self._db:
             self._db.executescript(
