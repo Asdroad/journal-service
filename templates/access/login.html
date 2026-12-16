@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "access/_form.html" import field, error_box, submit %}
+{% block title %}Вход{% endblock %}
+{% block main %}
+<section class="mx-auto max-w-sm">
+  <h2 class="text-xl font-semibold">Вход</h2>
+  <form method="post" action="{{ url_for('access.login') }}" class="mt-6 grid gap-4">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ next }}">
+    {{ error_box(error) }}
+    {{ field("login", "Логин", value=login, autocomplete="username") }}
+    {{ field("password", "Пароль", type="password", autocomplete="current-password") }}
+    {{ submit("Войти") }}
+  </form>
+  <p class="mt-6 text-sm text-muted-foreground">Нет учётной записи? <a class="text-primary underline underline-offset-4" href="{{ url_for('access.register') }}">Зарегистрироваться</a>. Проверять журналы можно и без входа.</p>
+</section>
+{% endblock %}

@@ -1,7 +1,7 @@
 # make run — всё сразу; make help — список команд.
 PY := .venv/bin/python
 
-.PHONY: help setup run web bot test import warm openalex embeddings dist
+.PHONY: help setup run web bot test import warm openalex embeddings dist admin users
 
 help:
 	@echo "make setup   — окружение и зависимости"
@@ -13,6 +13,8 @@ help:
 	@echo "make warm    — заранее сохранить ответы РЦНИ для показа без сети"
 	@echo "make openalex — дособрать статьи журналов из OpenAlex (~900 в день без ключа)"
 	@echo "make embeddings — смысловой слой подбора (модель 0,22 ГБ, ~20 минут)"
+	@echo "make admin LOGIN=имя — дать роль админа зарегистрированному пользователю"
+	@echo "make users   — список пользователей и их роли"
 	@echo "make dist    — архив для сдачи в dist/"
 
 $(PY):
@@ -46,6 +48,13 @@ openalex: $(PY)
 embeddings: $(PY)
 	$(PY) -m pip install -q -r requirements-semantic.txt
 	$(PY) build_embeddings.py
+
+admin: $(PY)
+	@test -n "$(LOGIN)" || (echo "Укажите логин: make admin LOGIN=имя" && exit 1)
+	$(PY) manage_users.py admin "$(LOGIN)"
+
+users: $(PY)
+	$(PY) manage_users.py list
 
 # Архив собирается из закоммиченного состояния: без .venv, .env и личных данных.
 dist:

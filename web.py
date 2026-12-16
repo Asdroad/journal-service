@@ -2,6 +2,8 @@
 
 from flask import Flask, Response, abort, jsonify, render_template, request
 
+import access
+from journals.accounts import Accounts
 from journals import passport
 from journals.export import check_csv, vak_csv
 from journals.matching import LEVEL_WEIGHT, MIN_WORDS, NO_LEVEL_WEIGHT, terms
@@ -18,9 +20,13 @@ MAX_TEXT = 100_000
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
 
-def create_app(whitelist: WhitelistClient | None = None, vak: VakList | None = None, orcid_works=None) -> Flask:
+def create_app(whitelist: WhitelistClient | None = None, vak: VakList | None = None, orcid_works=None,
+               accounts: Accounts | None = None, secret: str | None = None) -> Flask:
     app = Flask(__name__)
     app.config["MAX_CONTENT_LENGTH"] = 1_000_000
+    app.config.update(SECRET_KEY=secret or access.secret_key(), SESSION_COOKIE_SAMESITE="Lax")
+    app.extensions["accounts"] = accounts or Accounts()
+    app.register_blueprint(access.bp)
     app.json.ensure_ascii = False
     whitelist = whitelist or WhitelistClient(cache_path=DEFAULT_CACHE)
     vak = vak or VakList()
@@ -490,5 +496,8 @@ def create_app(whitelist: WhitelistClient | None = None, vak: VakList | None = N
 
 
 if __name__ == "__main__":
+    from dotenv import load_dotenv
+
+    load_dotenv()  # SECRET_KEY из .env, если задан
     # 5050, а не 5000: на macOS порт 5000 занят AirPlay.
     create_app().run(port=5050)

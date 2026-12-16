@@ -1,0 +1,14 @@
+{% from "_icons.html" import icon %}
+{% macro field(name, label, type="text", value="", autocomplete="off", hint="") %}
+<label class="block text-sm font-medium">{{ label }}
+  <input name="{{ name }}" type="{{ type }}" value="{{ value }}" required autocomplete="{{ autocomplete }}" maxlength="128"
+         {% if hint %}aria-describedby="{{ name }}-hint"{% endif %}
+         class="mt-2 h-11 w-full rounded-md border border-border bg-card px-3 text-base font-normal placeholder:text-muted-foreground"></label>
+{% if hint %}<p id="{{ name }}-hint" class="-mt-2 text-sm text-muted-foreground">{{ hint }}</p>{% endif %}
+{% endmacro %}
+{% macro error_box(error) %}
+{% if error %}<p role="alert" class="flex gap-3 rounded-lg border border-border bg-card p-4 text-sm text-bad">{{ icon("alert") }}{{ error }}</p>{% endif %}
+{% endmacro %}
+{% macro submit(label) %}
+<button class="inline-flex h-11 w-full items-center justify-center rounded-md bg-primary px-5 font-medium text-primary-foreground hover:opacity-90 sm:w-auto">{{ label }}</button>
+{% endmacro %}
