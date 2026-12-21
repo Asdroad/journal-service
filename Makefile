@@ -1,7 +1,7 @@
 # make run — всё сразу; make help — список команд.
 PY := .venv/bin/python
 
-.PHONY: help setup run web bot test import warm openalex embeddings dist admin users
+.PHONY: help setup run web bot test import warm quartiles openalex embeddings dist admin users
 
 help:
 	@echo "make setup   — окружение и зависимости"
@@ -10,7 +10,8 @@ help:
 	@echo "make bot     — только бот"
 	@echo "make test    — тесты"
 	@echo "make import PDF=перечень.pdf — загрузить новый выпуск перечня ВАК"
-	@echo "make warm    — заранее сохранить ответы РЦНИ для показа без сети"
+	@echo "make warm    — заранее сохранить ответы РЦНИ для показа без сети (CODE=2.3.5 — другая специальность)"
+	@echo "make quartiles — собрать уровни и квартили всех журналов перечня (около получаса)"
 	@echo "make openalex — дособрать статьи журналов из OpenAlex (~900 в день без ключа)"
 	@echo "make embeddings — смысловой слой подбора (модель 0,22 ГБ, ~20 минут)"
 	@echo "make admin LOGIN=имя — дать роль админа зарегистрированному пользователю"
@@ -40,7 +41,10 @@ import: $(PY)
 	$(PY) import_vak.py "$(PDF)"
 
 warm: $(PY)
-	$(PY) warm_cache.py
+	$(PY) warm_cache.py $(CODE)
+
+quartiles: $(PY)
+	$(PY) warm_cache.py --quartiles
 
 openalex: $(PY)
 	$(PY) enrich_openalex.py --limit 900

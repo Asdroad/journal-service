@@ -41,7 +41,7 @@
   {% else %}
   <p class="mt-4 rounded-lg border border-border bg-card p-5">Под все условия журналов не нашлось{% if result.rejected %}: {{ result.rejected }} близких по теме не прошли фильтры{% endif %}. Попробуйте ослабить условия.</p>
   {% endif %}
-  {% if result.unknown %}<p class="mt-3 text-sm text-muted-foreground">Ещё {{ result.unknown }} близких журналов не проверены: по ним нет сохранённого ответа РЦНИ. <code>make warm {{ q.codes | join(" ") }}</code> сохранит их заранее.</p>{% endif %}
+  {% if result.unknown %}<p class="mt-3 text-sm text-muted-foreground">Ещё {{ result.unknown }} близких журналов не проверены: по ним нет сохранённого ответа РЦНИ. <code>make warm{% if q.codes %} CODE="{{ q.codes | join(" ") }}"{% endif %}</code> сохранит их заранее.</p>{% endif %}
 {% endif %}
 </div>
 {% endblock %}

@@ -22,6 +22,7 @@
 </dl>
 
 <p class="mt-4 text-sm"><a class="font-medium text-primary underline underline-offset-4" href="{{ url_for('overlap_page') }}">Пересечения специальностей</a> — какие специальности делят больше всего журналов.</p>
+<p class="mt-1 text-sm"><a class="font-medium text-primary underline underline-offset-4" href="{{ url_for('quartiles_page', q='Q1') }}">Где больше всего журналов Q1</a> — специальности по числу журналов выбранного квартиля.</p>
 
 <section class="mt-10">
   <h2 class="text-lg font-semibold">Журналы по отраслям науки</h2>
@@ -52,7 +53,7 @@
       <input name="code" value="{{ codes | join(' + ') }}" maxlength="100" class="h-10 w-32 rounded-md border border-border bg-card px-3"></label>
     <button class="h-10 rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted">Показать</button>
   </form>
-  <p class="mt-1 text-sm text-muted-foreground">Известно для {{ known }} из {{ total }} журналов: берутся только сохранённые ответы РЦНИ. Остальные сохраняет команда <code>make warm {{ codes | join(" ") }}</code>.</p>
+  <p class="mt-1 text-sm text-muted-foreground">Известно для {{ known }} из {{ total }} журналов: берутся только сохранённые ответы РЦНИ. Остальные сохраняет команда <code>make warm CODE="{{ codes | join(" ") }}"</code>.</p>
   {% if level_bars %}{{ bars(level_bars, top_level, "журналов") }}{% else %}<p class="mt-4 rounded-lg border border-border bg-card p-5 text-sm">Сохранённых ответов по этой специальности пока нет.</p>{% endif %}
 </section>
 

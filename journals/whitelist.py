@@ -25,6 +25,8 @@ from .text import normalize_title
 BASE_URL = "https://journalrank.rcsi.science"
 ISSN_RE = re.compile(r"\b(\d{4})[-–—]?(\d{3}[\dXxХх])\b")
 CACHE_TTL = 6 * 3600
+# Без сортировки сайт отдаёт первые 25 строк вперемешку, и последний год теряется.
+QUARTILE_PARAMS = {"sort": "Year", "order": "Desc", "pagesize": "100"}
 PAUSE_AFTER_FAILURE = 15  # секунд; иначе десять журналов ждали бы все повторы по очереди
 
 
@@ -215,6 +217,8 @@ def parse_card(journal_id: int, html: str) -> Card:
 
 def parse_quartiles(html: str) -> list[Quartile]:
     rows = []
+    # Меню и подвал страницы втрое больше таблицы: без них разбор тысяч страниц заметно быстрее.
+    html = html[max(html.find("<table"), 0):html.rfind("</table>") + len("</table>")] if "</table>" in html else html
     for tr in BeautifulSoup(html, "html.parser").select("table.list tbody tr"):
         cells = [_text(td) for td in tr.select("td")]
         if len(cells) == 4 and cells[2].isdigit():
@@ -270,6 +274,7 @@ class WhitelistClient:
         self._cache: dict[str, tuple[float, Page]] = {}
         self._disk = DiskCache(cache_path) if cache_path else None
         self._down_until = 0.0
+        self._parsed: dict[int, tuple[int, list[Quartile] | None]] = {}
 
     @staticmethod
     def _make_session() -> requests.Session:
@@ -332,12 +337,7 @@ class WhitelistClient:
     def card(self, journal_id: int) -> Card | None:
         with ThreadPoolExecutor(max_workers=2) as pool:
             details = pool.submit(self._get, f"/ru/record-sources/details/{journal_id}/")
-            # Без сортировки сайт отдаёт первые 25 строк вперемешку, и последний год теряется.
-            quartiles = pool.submit(
-                self._get,
-                f"/ru/record-sources/quartiles/{journal_id}/",
-                {"sort": "Year", "order": "Desc", "pagesize": "100"},
-            )
+            quartiles = pool.submit(self._get, f"/ru/record-sources/quartiles/{journal_id}/", QUARTILE_PARAMS)
             response = details.result()
             if response.status_code == 404:
                 return None
@@ -393,9 +393,22 @@ class WhitelistClient:
 
     def cached_quartiles(self, journal_id: int) -> list[Quartile] | None:
         """Квартили из сохранённой карточки; None — карточку ещё не открывали."""
-        page = self._cached(f"/ru/record-sources/quartiles/{journal_id}/",
-                            {"sort": "Year", "order": "Desc", "pagesize": "100"})
-        return parse_quartiles(page.text) if page and page.status_code == 200 else None
+        page = self._cached(f"/ru/record-sources/quartiles/{journal_id}/", QUARTILE_PARAMS)
+        if not page or page.status_code != 200:
+            return None
+        # Обратный поиск спрашивает квартили всего перечня разом: разбираем страницу один раз,
+        # а по хэшу замечаем, что ответ с тех пор обновился.
+        mark = hash(page.text)
+        parsed = self._parsed.get(journal_id)
+        if parsed is None or parsed[0] != mark:
+            parsed = self._parsed[journal_id] = (mark, parse_quartiles(page.text))
+        return parsed[1]
+
+    def quartiles(self, journal_id: int) -> list[Quartile] | None:
+        """Квартили журнала одной страницей, без остальной карточки: для сбора по всему перечню.
+        None — такой карточки на сайте нет."""
+        page = self._get(f"/ru/record-sources/quartiles/{journal_id}/", QUARTILE_PARAMS)
+        return parse_quartiles(page.text) if page.status_code == 200 else None
 
     def cached_level(self, issn: str):
         """Уровень из сохранённого ответа, без сети: Level, None (нет в списке) или "unknown"."""

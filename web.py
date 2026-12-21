@@ -121,6 +121,27 @@ def create_app(whitelist: WhitelistClient | None = None, vak: VakList | None = N
                                names=vak.index.names(codes), rated=rated, max_score=MAX_SCORE,
                                visible=VISIBLE_ARTICLES, complete=sum(r.complete for r in rated))
 
+    @app.get("/quartiles")
+    def quartiles_page():
+        from journals import quartiles
+
+        raw = request.args.get("code", "").strip()[:100]
+        wanted = request.args.get("q", "").strip().upper()[:4]
+        context = {"tab": "vak", "raw": raw, "wanted": wanted, "buckets": quartiles.BUCKETS,
+                   "quartile_names": quartiles.QUARTILES, "unknown": quartiles.UNKNOWN}
+        if wanted:
+            try:
+                context["reverse"] = quartiles.for_quartile(vak.index, wanted, whitelist)
+            except ValueError:
+                return render_template("quartiles.html", bad_quartile=True, **context), 400
+        elif raw:
+            codes = parse_codes(raw)
+            context.update(codes=codes, bad_code=not codes)
+            if codes:
+                context.update(result=quartiles.for_specialty(vak.index, codes, whitelist),
+                               names=vak.index.names(codes))
+        return render_template("quartiles.html", **context)
+
     @app.get("/vak.csv")
     def vak_download():
         codes, _, science = selection()

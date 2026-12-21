@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Квартили журналов{% endblock %}
+{% macro qtext(q) %}{% if q == unknown %}<span class="text-muted-foreground">нет данных</span>{% elif q.value %}<b>{{ q.value }}</b> <span class="text-muted-foreground">{{ q.source }} {{ q.year }}</span>{% else %}<span class="text-muted-foreground">нет квартиля</span>{% endif %}{% endmacro %}
+{% macro journals(rows) %}
+<ol class="mt-4 divide-y divide-border overflow-hidden rounded-lg border border-border bg-card text-sm">
+  {% for r in rows %}
+  <li class="grid grid-cols-[2rem_1fr] gap-x-3 px-4 py-3 sm:grid-cols-[2.5rem_1fr_11rem]">
+    <span class="pt-0.5 tabular-nums text-muted-foreground">{{ loop.index }}</span>
+    <div class="min-w-0">
+      <a class="font-medium underline-offset-4 hover:underline" href="{{ url_for('index', q=r.issns[0]) if r.issns else '#' }}">{{ r.title }}</a>
+      <p class="mt-1 text-muted-foreground">ISSN {{ r.issns | join(", ") or "—" }}{% if r.quartile != unknown and r.quartile.level %} · Белый список: уровень {{ r.quartile.level }}{% endif %}</p>
+    </div>
+    <div class="col-start-2 mt-1 sm:col-start-3 sm:mt-0 sm:text-right">{{ qtext(r.quartile) }}</div>
+  </li>
+  {% endfor %}
+</ol>
+{% endmacro %}
+{% block main %}
+<div class="grid gap-4 sm:grid-cols-2">
+  <form action="{{ url_for('quartiles_page') }}" class="rounded-lg border border-border bg-card p-4">
+    <label class="text-sm font-medium">Специальность → журналы по квартилям
+      <input name="code" value="{{ raw }}" maxlength="100" autocomplete="off" placeholder="1.2.2"
+        class="mt-2 h-11 w-full rounded-md border border-border bg-background px-3 text-base font-normal placeholder:text-muted-foreground">
+    </label>
+    <button class="mt-3 h-11 w-full rounded-md bg-primary px-5 font-medium text-primary-foreground hover:opacity-90">Показать топ</button>
+  </form>
+  <form action="{{ url_for('quartiles_page') }}" class="rounded-lg border border-border bg-card p-4">
+    <p class="text-sm font-medium">Квартиль → специальности</p>
+    <div class="mt-2 grid grid-cols-4 gap-2">
+      {% for q in quartile_names %}<button name="q" value="{{ q }}" class="h-11 rounded-md border border-border {{ 'bg-primary text-primary-foreground' if wanted == q else 'bg-background hover:bg-muted' }} font-medium">{{ q }}</button>{% endfor %}
+    </div>
+    <p class="mt-3 text-sm text-muted-foreground">В каких специальностях больше всего журналов этого квартиля.</p>
+  </form>
+</div>
+<p class="mt-3 text-sm text-muted-foreground">Квартиль — лучший за последний год по SJR или CiteScore, из карточки Белого списка. Считается по сохранённым ответам РЦНИ; дособрать весь перечень — <code>make quartiles</code>.</p>
+
+{% if bad_code %}
+<p class="mt-8 rounded-lg border border-border bg-card p-5 text-warn">Не похоже на код специальности. Код — три числа через точку, например 1.2.2.</p>
+{% elif bad_quartile %}
+<p class="mt-8 rounded-lg border border-border bg-card p-5 text-warn">Квартиль — один из Q1, Q2, Q3, Q4.</p>
+{% elif result %}
+<section class="mt-8">
+  <h2 class="text-xl font-semibold">Квартили, {{ codes | join(" + ") }}</h2>
+  {% for i in names %}<p class="mt-1 text-sm">{{ i.name }}</p>{% endfor %}
+  <p class="mt-1 text-sm text-muted-foreground">Квартиль известен для {{ result.known }} из {{ result.total }} журналов.</p>
+  {% set top = [result.counts.values() | max, 1] | max %}
+  <ul class="mt-4 grid gap-2 text-sm" aria-label="Распределение по квартилям">
+    {% for b in buckets %}
+    <li class="grid grid-cols-[7.5rem_1fr] items-center gap-3">
+      {% if b in quartile_names %}<a class="text-muted-foreground underline-offset-4 hover:underline" href="{{ url_for('quartiles_page', q=b) }}" title="Где ещё много журналов {{ b }}">{{ b }}</a>{% else %}<span class="text-muted-foreground">{{ b }}</span>{% endif %}
+      <span class="flex items-center gap-2">
+        <span class="block h-4 rounded-r bg-chart" style="width: {{ '%.1f' | format(85 * result.counts[b] / top) }}%"></span>
+        <span class="tabular-nums">{{ result.counts[b] }}</span>
+      </span>
+    </li>
+    {% endfor %}
+    <li class="grid grid-cols-[7.5rem_1fr] items-center gap-3"><span class="text-muted-foreground">нет данных</span><span class="tabular-nums text-muted-foreground">{{ result.total - result.known }}</span></li>
+  </ul>
+  <h3 class="mt-8 text-lg font-semibold">Топ журналов</h3>
+  <p class="mt-1 text-sm text-muted-foreground">Сначала Q1, внутри — по уровню Белого списка; журналы без данных в конце.</p>
+  {% if result.rows %}{{ journals(result.rows) }}{% else %}<p class="mt-4 rounded-lg border border-border bg-card p-5">В перечне нет журналов по специальности {{ codes | join(" + ") }}.</p>{% endif %}
+</section>
+{% elif reverse %}
+<section class="mt-8">
+  <h2 class="text-xl font-semibold">Где больше всего журналов {{ reverse.quartile }}</h2>
+  {% if reverse.specialties %}
+  <div class="mt-4 overflow-x-auto rounded-lg border border-border bg-card">
+    <table class="w-full text-left text-sm">
+      <thead class="text-muted-foreground"><tr><th class="px-4 py-2 font-medium">Специальность</th><th class="px-4 py-2 text-right font-medium">Журналов {{ reverse.quartile }}</th><th class="px-4 py-2 text-right font-medium">Доля среди известных</th></tr></thead>
+      <tbody>
+        {% for s in reverse.specialties[:30] %}
+        <tr class="border-t border-border">
+          <td class="px-4 py-2"><a class="font-medium text-primary underline-offset-4 hover:underline" href="{{ url_for('quartiles_page', code=s.code) }}">{{ s.code }}</a> {{ s.name }}</td>
+          <td class="px-4 py-2 text-right tabular-nums">{{ s.count }}</td>
+          <td class="whitespace-nowrap px-4 py-2 text-right tabular-nums">{{ (100 * s.share) | round | int }}% <span class="text-muted-foreground">из {{ s.known }} / {{ s.total }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="mt-2 text-sm text-muted-foreground">«из 40 / 161»: квартиль известен у 40 журналов специальности из 161.</p>
+  <h3 class="mt-8 text-lg font-semibold">Журналы {{ reverse.quartile }}: {{ reverse.journals | length }}</h3>
+  {{ journals(reverse.journals) }}
+  {% else %}
+  <p class="mt-4 rounded-lg border border-border bg-card p-5">Среди сохранённых карточек журналов {{ reverse.quartile }} пока нет.</p>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}
