@@ -4,6 +4,7 @@ from flask import Flask, Response, abort, jsonify, render_template, request
 
 import access
 from journals.accounts import Accounts
+from journals import pace as pacing
 from journals import passport
 from journals.export import check_csv, vak_csv
 from journals.matching import LEVEL_WEIGHT, MIN_WORDS, NO_LEVEL_WEIGHT, terms
@@ -21,7 +22,7 @@ DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
 
 def create_app(whitelist: WhitelistClient | None = None, vak: VakList | None = None, orcid_works=None,
-               accounts: Accounts | None = None, secret: str | None = None) -> Flask:
+               accounts: Accounts | None = None, secret: str | None = None, pace: dict | None = None) -> Flask:
     app = Flask(__name__)
     app.config["MAX_CONTENT_LENGTH"] = 1_000_000
     app.config.update(SECRET_KEY=secret or access.secret_key(), SESSION_COOKIE_SAMESITE="Lax")
@@ -32,6 +33,9 @@ def create_app(whitelist: WhitelistClient | None = None, vak: VakList | None = N
     vak = vak or VakList()
     app.add_template_filter(card_status)
     app.jinja_env.globals["IN_YEAR"] = IN_YEAR
+    app.jinja_env.globals["plural"] = pacing.plural
+    # Без готовых данных читаем базу на каждый запрос: она маленькая и дособирается, пока сайт работает.
+    pace_data = (lambda: pace) if pace is not None else pacing.load
     if orcid_works is None:
         from journals.orcid import fetch_works
 
@@ -65,8 +69,10 @@ def create_app(whitelist: WhitelistClient | None = None, vak: VakList | None = N
         from journals.history import level_history, vak_timeline
 
         as_of = vak.index.as_of if vak.loaded else None
+        issns = [*(found.card.issns if found.card else []), *(found.vak.issns if found.vak else [])]
         return {"levels": level_history(found.card) if found.card else [],
-                "timeline": vak_timeline(found.vak, as_of) if found.vak and as_of else None}
+                "timeline": vak_timeline(found.vak, as_of) if found.vak and as_of else None,
+                "pace": pacing.find(pace_data(), issns) if issns else None}
 
     @app.get("/")
     def index():
@@ -141,6 +147,18 @@ def create_app(whitelist: WhitelistClient | None = None, vak: VakList | None = N
                 context.update(result=quartiles.for_specialty(vak.index, codes, whitelist),
                                names=vak.index.names(codes))
         return render_template("quartiles.html", **context)
+
+    @app.get("/pace")
+    def pace_page():
+        raw = request.args.get("code", "").strip()[:100]
+        context = {"tab": "vak", "raw": raw}
+        if raw:
+            codes = parse_codes(raw)
+            context.update(codes=codes, bad_code=not codes)
+            if codes:
+                context.update(result=pacing.for_specialty(vak.index, codes, pace_data()),
+                               names=vak.index.names(codes))
+        return render_template("pace.html", **context)
 
     @app.get("/vak.csv")
     def vak_download():

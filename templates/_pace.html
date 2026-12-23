@@ -1,0 +1,3 @@
+{# Сроки и оплата одного журнала: срок из DOAJ, частота выпусков из OpenAlex, плата из DOAJ. #}
+{% macro speed(p) %}{% if p and p.weeks %}≈ {{ plural(p.weeks, "неделя", "недели", "недель") }} от подачи до публикации{% elif p and p.issues %}{{ plural(p.issues, "выпуск", "выпуска", "выпусков") }} в {{ p.year }} году — раз в {{ p.months_between_issues }} мес.{% else %}<span class="text-muted-foreground">нет данных</span>{% endif %}{% endmacro %}
+{% macro fee(p) %}{% if p and p.has_apc %}<span class="text-warn">платная{% if p.apc %}: {{ p.apc }}{% endif %}</span>{% elif p and p.has_apc == false %}<span class="text-good">бесплатно</span>{% else %}<span class="text-muted-foreground">не знаем — уточните на сайте журнала</span>{% endif %}{% endmacro %}

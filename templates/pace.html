@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% import "_pace.html" as pacing %}
+{% block title %}Сроки и оплата публикации{% endblock %}
+{% block main %}
+<form action="{{ url_for('pace_page') }}" class="flex flex-col gap-2 sm:flex-row sm:items-end">
+  <label class="flex-1 text-sm font-medium">Специальность → где быстрее опубликоваться
+    <input name="code" value="{{ raw }}" maxlength="100" autocomplete="off" placeholder="1.2.2"
+      class="mt-2 h-11 w-full rounded-md border border-border bg-card px-3 text-base font-normal placeholder:text-muted-foreground">
+  </label>
+  <button class="h-11 rounded-md bg-primary px-5 font-medium text-primary-foreground hover:opacity-90">Показать</button>
+</form>
+<p class="mt-3 text-sm text-muted-foreground">Срок от подачи до публикации и плата — из каталога DOAJ, он есть не у всех журналов. Для остальных — сколько выпусков журнал выпустил за год, по OpenAlex: чем чаще выпуски, тем обычно короче очередь. Дособрать данные — <code>make pace</code>.</p>
+<p class="mt-3 rounded-lg border border-border bg-card p-4 text-sm text-warn">Многие журналы берут плату за публикацию. Если оплата не указана, уточните на сайте журнала.</p>
+
+{% if bad_code %}
+<p class="mt-8 rounded-lg border border-border bg-card p-5 text-warn">Не похоже на код специальности. Код — три числа через точку, например 1.2.2.</p>
+{% elif result %}
+<section class="mt-8">
+  <h2 class="text-xl font-semibold">Сроки и оплата, {{ codes | join(" + ") }}</h2>
+  {% for i in names %}<p class="mt-1 text-sm">{{ i.name }}</p>{% endfor %}
+  <p class="mt-1 text-sm text-muted-foreground">Журналов: {{ result.total }}. Срок известен у {{ result.with_weeks }}, частота выпусков — у {{ result.with_issues }}. Бесплатных по DOAJ: {{ result.free }}, платных: {{ result.paid }}.</p>
+  <p class="mt-1 text-sm text-muted-foreground">Сначала журналы с известным сроком, от короткого к длинному; потом по частоте выпусков; без данных — в конце.</p>
+  {% if result.rows %}
+  <ol class="mt-4 divide-y divide-border overflow-hidden rounded-lg border border-border bg-card text-sm">
+    {% for r in result.rows %}
+    <li class="grid grid-cols-[2rem_1fr] gap-x-3 px-4 py-3 sm:grid-cols-[2.5rem_1fr_16rem]">
+      <span class="pt-0.5 tabular-nums text-muted-foreground">{{ loop.index }}</span>
+      <div class="min-w-0">
+        <a class="font-medium underline-offset-4 hover:underline" href="{{ url_for('index', q=r.issns[0]) if r.issns else '#' }}">{{ r.title }}</a>
+        <p class="mt-1 text-muted-foreground">ISSN {{ r.issns | join(", ") or "—" }}{% if r.pace and r.pace.works %} · статей за {{ r.pace.year }}: {{ r.pace.works }}{% endif %}</p>
+      </div>
+      <div class="col-start-2 mt-1 sm:col-start-3 sm:mt-0 sm:text-right"><p>{{ pacing.speed(r.pace) }}</p><p class="mt-1">{{ pacing.fee(r.pace) }}</p></div>
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}<p class="mt-4 rounded-lg border border-border bg-card p-5">В перечне нет журналов по специальности {{ codes | join(" + ") }}.</p>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

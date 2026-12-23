@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
+{% import "_pace.html" as pacing %}
 {% block main %}
 <form action="{{ url_for('index') }}" class="flex flex-col gap-2 sm:flex-row sm:items-end">
   <label class="flex-1 text-sm font-medium">Название журнала или ISSN
@@ -46,6 +47,17 @@
       <dt class="text-muted-foreground">{{ label }}</dt><dd class="mb-2 sm:mb-0">{{ value }}</dd>
       {% endfor %}
     </dl>
+
+    <section class="mt-6 rounded-md border border-border p-4 text-sm" aria-label="Сроки и оплата">
+      <h3 class="font-medium">Сроки и оплата</h3>
+      <dl class="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-[9rem_1fr]">
+        <dt class="text-muted-foreground">Срок</dt><dd>{{ pacing.speed(pace) }}</dd>
+        {% if pace and pace.weeks and pace.issues %}<dt class="text-muted-foreground">Выпуски</dt><dd>{{ plural(pace.issues, "выпуск", "выпуска", "выпусков") }} в {{ pace.year }} году</dd>{% endif %}
+        {% if pace and pace.works %}<dt class="text-muted-foreground">Статей за {{ pace.year }}</dt><dd class="tabular-nums">{{ pace.works }}</dd>{% endif %}
+        <dt class="text-muted-foreground">Оплата</dt><dd>{{ pacing.fee(pace) }}{% if pace and pace.apc_url %} · <a class="text-primary underline underline-offset-4" href="{{ pace.apc_url }}" rel="noopener" target="_blank">условия журнала</a>{% endif %}</dd>
+      </dl>
+      <p class="mt-3 text-muted-foreground">Срок и оплата — по каталогу DOAJ, выпуски — по OpenAlex.{% if not pace or pace.has_apc is none %} Многие журналы берут плату за публикацию: если данных нет, уточните на сайте журнала.{% endif %}</p>
+    </section>
 
     {% if card.latest_quartiles %}
     <details class="mt-6 text-sm"><summary class="cursor-pointer py-2 font-medium">Квартили по областям</summary>

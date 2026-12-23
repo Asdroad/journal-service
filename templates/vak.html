@@ -37,6 +37,7 @@
   <div class="mt-4 flex flex-wrap gap-2">
     <a class="inline-flex h-10 items-center gap-2 rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted" href="{{ url_for('rating_page', code=codes | join('+'), science=science) }}">Сводный рейтинг</a>
     <a class="inline-flex h-10 items-center gap-2 rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted" href="{{ url_for('quartiles_page', code=codes | join('+')) }}">Квартили</a>
+    <a class="inline-flex h-10 items-center gap-2 rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted" href="{{ url_for('pace_page', code=codes | join('+')) }}">Сроки и оплата</a>
     <button id="levels" type="button" class="inline-flex h-10 items-center gap-2 rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted disabled:opacity-60">Показать уровни Белого списка</button>
     <a class="inline-flex h-10 items-center gap-2 rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted" href="{{ url_for('vak_download', code=codes | join('+'), science=science) }}">{{ icon("download", "size-4") }}Скачать CSV</a>
     <a class="inline-flex h-10 items-center gap-2 rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted" href="{{ url_for('vak_word', code=codes | join('+'), science=science) }}">{{ icon("download", "size-4") }}Word</a>
