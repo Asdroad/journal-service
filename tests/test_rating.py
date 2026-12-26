@@ -99,7 +99,7 @@ def test_client_reads_quartiles_only_from_cache(tmp_path):
 def test_rating_page_and_api(tmp_path):
     from test_interfaces import ROWS, FakeWhitelist
     from journals.vak import VakList, parse_rows, save
-    from web import create_app
+    from site_client import SiteClient
 
     class Whitelist(FakeWhitelist, Cache):
         def __init__(self):
@@ -107,9 +107,9 @@ def test_rating_page_and_api(tmp_path):
             Cache.__init__(self, {"2307-8162": Level(1, 2, 2025, None)}, {1: []})
 
     save(parse_rows(ROWS), date(2026, 2, 11), tmp_path / "v.sqlite")
-    client = create_app(Whitelist(), VakList(tmp_path / "v.sqlite")).test_client()
+    client = SiteClient(Whitelist(), VakList(tmp_path / "v.sqlite"))
     page = client.get("/rating?code=1.2.2").text
     assert "Сводный рейтинг, 1.2.2" in page and "уровень 2 (2025)" in page
-    data = client.get("/api/rating?code=1.2.2").json
+    data = client.get("/api/rating?code=1.2.2").json()
     assert data["journals"][0]["issn"] == ["2307-8162"] and data["journals"][0]["place"] == 1
     assert client.get("/api/rating").status_code == 400

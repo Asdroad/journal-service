@@ -5,19 +5,19 @@
 {% block main %}
 <h2 class="text-xl font-semibold">Личный кабинет</h2>
 <dl class="mt-6 grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 rounded-lg border border-border bg-card p-5 text-sm">
-  <dt class="text-muted-foreground">Логин</dt><dd class="font-medium">{{ current_user.login }}</dd>
+  <dt class="text-muted-foreground">Логин</dt><dd class="font-medium">{{ user.login }}</dd>
   <dt class="text-muted-foreground">Роль</dt>
-  <dd class="flex items-center gap-1.5 font-medium">{% if current_user.is_admin %}{{ icon("shield", "size-4") }}Админ{% else %}{{ icon("user", "size-4") }}Пользователь{% endif %}</dd>
-  <dt class="text-muted-foreground">С нами с</dt><dd class="tabular-nums">{{ current_user.created }}</dd>
+  <dd class="flex items-center gap-1.5 font-medium">{% if user.is_admin %}{{ icon("shield", "size-4") }}Админ{% else %}{{ icon("user", "size-4") }}Пользователь{% endif %}</dd>
+  <dt class="text-muted-foreground">С нами с</dt><dd class="tabular-nums">{{ user.created }}</dd>
 </dl>
 <p class="mt-4 text-sm text-muted-foreground">
-  {% if current_user.is_admin %}Вам доступна <a class="text-primary underline underline-offset-4" href="{{ url_for('access.admin_users') }}">админка</a>: список пользователей и их роли.
+  {% if user.is_admin %}Вам доступна <a class="text-primary underline underline-offset-4" href="{{ url('admin_users') }}">админка</a>: список пользователей и их роли.
   {% else %}Пользователю доступны все проверки журналов и этот кабинет. Админку видят только админы.{% endif %}
 </p>
 <section class="mt-10 max-w-sm">
   <h3 class="font-semibold">Сменить пароль</h3>
-  <form method="post" action="{{ url_for('access.account') }}" class="mt-4 grid gap-4">
-    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <form method="post" action="{{ url('account') }}" class="mt-4 grid gap-4">
+    {{ csrf_input }}
     {{ error_box(error) }}
     {{ field("old", "Текущий пароль", type="password", autocomplete="current-password") }}
     {{ field("new", "Новый пароль", type="password", autocomplete="new-password") }}

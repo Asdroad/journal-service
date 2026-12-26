@@ -39,13 +39,13 @@ def test_check_report(tmp_path):
 
 def test_web_downloads(tmp_path):
     from test_interfaces import FakeWhitelist
-    from web import create_app
+    from site_client import SiteClient
     ix_path = tmp_path / "v.sqlite"
     index(tmp_path)
-    client = create_app(FakeWhitelist(), vak.VakList(ix_path)).test_client()
+    client = SiteClient(FakeWhitelist(), vak.VakList(ix_path))
     response = client.get("/vak.docx?code=1.2.2")
-    assert response.status_code == 200 and response.data[:2] == b"PK"
-    assert "International Journal" in text_of(response.data)
+    assert response.status_code == 200 and response.content[:2] == b"PK"
+    assert "International Journal" in text_of(response.content)
     assert client.get("/vak.docx?code=абв").status_code == 400
     report = client.post("/check", data={"text": "2713-1734", "as": "docx"})
-    assert report.data[:2] == b"PK" and "System Analysis" in text_of(report.data)
+    assert report.content[:2] == b"PK" and "System Analysis" in text_of(report.content)

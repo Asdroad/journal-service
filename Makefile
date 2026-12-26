@@ -29,7 +29,8 @@ run: $(PY)
 	$(PY) run.py
 
 web: $(PY)
-	$(PY) web.py
+	$(PY) manage.py migrate --verbosity 0
+	$(PY) manage.py runserver 5050 --noreload
 
 bot: $(PY)
 	$(PY) bot.py
@@ -59,10 +60,10 @@ embeddings: $(PY)
 
 admin: $(PY)
 	@test -n "$(LOGIN)" || (echo "Укажите логин: make admin LOGIN=имя" && exit 1)
-	$(PY) manage_users.py admin "$(LOGIN)"
+	$(PY) manage.py users admin "$(LOGIN)"
 
 users: $(PY)
-	$(PY) manage_users.py list
+	$(PY) manage.py users list
 
 # Архив собирается из закоммиченного состояния: без .venv, .env и личных данных.
 dist:

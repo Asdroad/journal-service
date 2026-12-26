@@ -60,11 +60,11 @@ def test_cached_level_reads_disk_without_network(tmp_path):
 
 def test_page(tmp_path):
     from test_interfaces import FakeWhitelist
-    from web import create_app
+    from site_client import SiteClient
 
     class WithCache(FakeWhitelist):
         def cached_level(self, issn):
             return Level(1, 1, 2025, None)
 
-    page = create_app(WithCache(), vak.VakList(tmp_path / "v.sqlite") if index(tmp_path) else None).test_client().get("/stats").text
+    page = SiteClient(WithCache(), vak.VakList(tmp_path / "v.sqlite") if index(tmp_path) else None).get("/stats").text
     assert "Журналы по отраслям науки" in page and "технические" in page and "Известно для 2 из 2" in page

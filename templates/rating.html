@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Рейтинг журналов {{ codes | join(" + ") }}{% endblock %}
 {% block main %}
-<form action="{{ url_for('rating_page') }}" class="flex flex-col gap-2 sm:flex-row sm:items-end">
+<form action="{{ url('rating_page') }}" class="flex flex-col gap-2 sm:flex-row sm:items-end">
   <label class="flex-1 text-sm font-medium">Код специальности
     <input name="code" value="{{ codes | join(' + ') }}" required maxlength="100" autocomplete="off" placeholder="1.2.2"
       class="mt-2 h-11 w-full rounded-md border border-border bg-card px-3 text-base font-normal placeholder:text-muted-foreground">
@@ -15,7 +15,7 @@
 <div class="mt-8">
   <h2 class="text-xl font-semibold">Сводный рейтинг, {{ codes | join(" + ") }}</h2>
   {% for i in names %}<p class="mt-1 text-sm">{{ i.name }}</p>{% endfor %}
-  <p class="mt-1 text-sm text-muted-foreground">Журналов: {{ rated | length }}, данные полные у {{ complete }}. Считается только по сохранённым ответам РЦНИ; остальные сохраняет <code>make warm CODE="{{ codes | join(" ") }}"</code>. <a class="text-primary underline underline-offset-4" href="{{ url_for('vak_page', code=codes | join('+')) }}">Список по алфавиту</a></p>
+  <p class="mt-1 text-sm text-muted-foreground">Журналов: {{ rated | length }}, данные полные у {{ complete }}. Считается только по сохранённым ответам РЦНИ; остальные сохраняет <code>make warm CODE="{{ codes | join(" ") }}"</code>. <a class="text-primary underline underline-offset-4" href="{{ url('vak_page', code=codes | join('+')) }}">Список по алфавиту</a></p>
 
   <details class="mt-4 rounded-lg border border-border bg-card p-4 text-sm">
     <summary class="cursor-pointer font-medium">Из чего складываются баллы (максимум {{ max_score }})</summary>
@@ -34,7 +34,7 @@
     <li class="grid grid-cols-[2rem_1fr] gap-x-3 px-4 py-3 sm:grid-cols-[2.5rem_1fr_9rem]">
       <span class="pt-0.5 font-semibold tabular-nums text-muted-foreground">{{ r.place }}</span>
       <div class="min-w-0">
-        <a class="font-medium underline-offset-4 hover:underline" href="{{ url_for('index', q=r.hit.issns[0]) if r.hit.issns else '#' }}">{{ r.hit.title }}</a>
+        <a class="font-medium underline-offset-4 hover:underline" href="{{ url('index', q=r.hit.issns[0]) if r.hit.issns else '#' }}">{{ r.hit.title }}</a>
         <p class="mt-1 text-muted-foreground">{% for p in r.parts %}<span class="whitespace-nowrap">{{ p.name }}: {{ p.text }}{% if p.points %} <span class="text-foreground">+{{ p.points }}</span>{% endif %}</span>{% if not loop.last %} · {% endif %}{% endfor %}</p>
       </div>
       <div class="col-start-2 mt-2 flex items-center gap-2 sm:col-start-3 sm:mt-0" data-tip="{{ r.score | round(1) | replace('.0', '') }} из {{ max_score }}{{ ', данные неполные' if not r.complete else '' }}" tabindex="0">

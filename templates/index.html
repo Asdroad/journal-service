@@ -2,7 +2,7 @@
 {% from "_icons.html" import icon %}
 {% import "_pace.html" as pacing %}
 {% block main %}
-<form action="{{ url_for('index') }}" class="flex flex-col gap-2 sm:flex-row sm:items-end">
+<form action="{{ url('index') }}" class="flex flex-col gap-2 sm:flex-row sm:items-end">
   <label class="flex-1 text-sm font-medium">Название журнала или ISSN
     <input name="q" value="{{ query }}" required maxlength="300" autocomplete="off" placeholder="Например, 2307-8162"
       class="mt-2 h-11 w-full rounded-md border border-border bg-card px-3 text-base font-normal placeholder:text-muted-foreground">
@@ -69,15 +69,15 @@
     {% endif %}
     <div class="mt-5 flex flex-wrap gap-x-6 gap-y-2">
       <a class="inline-flex items-center gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline" href="{{ card.url }}">{{ icon("external", "size-4") }}Карточка на сайте РЦНИ</a>
-      {% if card.issns %}<a class="inline-flex items-center gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline" href="{{ url_for('compare_page', q=card.issns[0]) }}">Сравнить с другим журналом</a>
-      <a class="inline-flex items-center gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline" href="{{ url_for('eligible_page', q=card.issns[0]) }}">Засчитается ли публикация?</a>{% endif %}
+      {% if card.issns %}<a class="inline-flex items-center gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline" href="{{ url('compare_page', q=card.issns[0]) }}">Сравнить с другим журналом</a>
+      <a class="inline-flex items-center gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline" href="{{ url('eligible_page', q=card.issns[0]) }}">Засчитается ли публикация?</a>{% endif %}
     </div>
   </article>
 {% elif result and result.hits %}
   <p class="text-sm text-muted-foreground">Точного совпадения нет. Выберите журнал{% if result.total > result.hits | length %} (показаны {{ result.hits | length }} из {{ result.total }}, уточните название){% endif %}:</p>
   <ul class="mt-3 divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
     {% for hit in result.hits %}
-    <li><a class="block px-5 py-4 hover:bg-muted" href="{{ url_for('journal', journal_id=hit.id) }}"><span class="font-medium">{{ hit.title }}</span>
+    <li><a class="block px-5 py-4 hover:bg-muted" href="{{ url('journal', hit.id) }}"><span class="font-medium">{{ hit.title }}</span>
       <span class="mt-1 block text-sm text-muted-foreground tabular-nums">ISSN {{ hit.issns | join(", ") or "—" }}</span></a></li>
     {% endfor %}
   </ul>

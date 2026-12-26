@@ -7,7 +7,7 @@ from journals.export import vak_csv
 from journals.vak import VakHit, VakList, parse_rows, save
 from journals.whitelist import Card, Quartile, SearchHit, SearchResult, SourceUnavailable
 from test_vak import ROWS
-from web import create_app
+from site_client import SiteClient
 
 CARD = Card(7, "A & <B>", ["2307-8162"], level=2, level_year=2025, included="09.09.2025",
             indexes=["Перечень ВАК"], quartiles=[Quartile("SJR", "Math", 2025, "Q2")])
@@ -34,7 +34,7 @@ def vak(tmp_path):
 
 
 def make(vak, **kwargs):
-    return create_app(FakeWhitelist(**kwargs), vak).test_client()
+    return SiteClient(FakeWhitelist(**kwargs), vak)
 
 
 def test_card_page(vak):
@@ -82,10 +82,10 @@ def test_vak_bad_code_and_missing_list(vak, tmp_path):
 
 
 def test_api(vak):
-    data = make(vak).get("/api/vak?code=1.2.2").json
+    data = make(vak).get("/api/vak?code=1.2.2").json()
     assert data["total"] == 2 and data["journals"][0]["issn"] == ["2307-8162"]
     assert make(vak).get("/api/vak?code=q").status_code == 400
-    assert make(vak, card=GONE).get("/api/journal?q=x").json["in_white_list"] is False
+    assert make(vak, card=GONE).get("/api/journal?q=x").json()["in_white_list"] is False
 
 
 def test_csv_opens_in_excel_and_has_no_formulas():
@@ -139,26 +139,26 @@ def test_dead_site_still_shows_local_vak_data(vak):
     assert response.status_code == 200
     assert "не отвечает" in response.text and "/vak?code=1.2.2" in response.text
     assert "не найден" not in response.text
-    assert make(vak, down=True).get("/api/journal?q=2307-8162").json["vak_specialties"] == ["1.2.2", "2.3.5", "2.3.8"]
+    assert make(vak, down=True).get("/api/journal?q=2307-8162").json()["vak_specialties"] == ["1.2.2", "2.3.5", "2.3.8"]
 
 
 def test_several_codes_and_science(vak):
     c = make(vak)
-    assert c.get("/api/vak?code=1.2.2%2B2.3.5").json["total"] == 1
-    assert c.get("/api/vak?code=1.2.2&science=физико-математические").json["total"] == 1
+    assert c.get("/api/vak?code=1.2.2%2B2.3.5").json()["total"] == 1
+    assert c.get("/api/vak?code=1.2.2&science=физико-математические").json()["total"] == 1
     # Несуществующая отрасль не должна молча дать пустой список.
-    assert c.get("/api/vak?code=1.2.2&science=чушь").json["total"] == 2
+    assert c.get("/api/vak?code=1.2.2&science=чушь").json()["total"] == 2
     assert "подходящих под все коды" in c.get("/vak?code=1.2.2+2.3.5").text
 
 
 def test_words_lead_to_code(vak):
     assert "/vak?code=1.2.2" in make(vak).get("/vak?code=моделирование").text
-    assert make(vak).get("/api/specialties?q=моделирование").json[0]["code"] == "1.2.2"
+    assert make(vak).get("/api/specialties?q=моделирование").json()[0]["code"] == "1.2.2"
 
 
 def test_levels_api(vak):
-    c = create_app(LevelsWhitelist(), vak).test_client()
-    data = c.get("/api/levels?issn=2307-8162,2713-1734,1111-1111").json
+    c = SiteClient(LevelsWhitelist(), vak)
+    data = c.get("/api/levels?issn=2307-8162,2713-1734,1111-1111").json()
     assert data["2307-8162"]["level"] == 4
     assert data["2713-1734"] is None      # точно нет в списке
     assert "1111-1111" not in data        # не ответили
@@ -170,7 +170,7 @@ def test_check_page_and_csv(vak):
     form = {"text": "А // International Journal of Open Information Technologies. 2023\n<b>x</b>", "code": "1.2.2"}
     page = c.post("/check", data=form).text
     assert "подходит" in page and "В 2023 году: да" in page and "<b>x</b>" not in page
-    body = c.post("/check", data=form | {"as": "csv"}).get_data().decode("utf-8-sig")
+    body = c.post("/check", data=form | {"as": "csv"}).content.decode("utf-8-sig")
     assert "International Journal" in body and "не найден" in body
     assert "не распознан" in c.post("/check", data=form | {"code": "абв"}).text
     assert c.get("/check").status_code == 200
@@ -203,13 +203,13 @@ def test_bot_callbacks_with_several_codes_fit():
 def test_site_has_an_icon(vak):
     # Браузер сам просит /favicon.ico; без иконки в журнале сервера на каждую страницу был лишний 404.
     client = make(vak)
-    with client.get("/favicon.ico") as icon:
-        assert icon.status_code == 200 and icon.mimetype == "image/svg+xml"
+    icon = client.get("/favicon.ico")
+    assert icon.status_code == 200 and icon["Content-Type"] == "image/svg+xml"
     assert 'rel="icon"' in client.get("/").text
 
 
 def test_unknown_page_is_explained_in_russian(vak):
-    # Вместо английской заглушки Flask — страница сервиса с вкладками и ссылкой на главную.
+    # Вместо английской заглушки — страница сервиса с вкладками и ссылкой на главную.
     response = make(vak).get("/no-such-page")
     assert response.status_code == 404
     assert "Такой страницы нет" in response.text and 'href="/"' in response.text

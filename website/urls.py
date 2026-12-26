@@ -1,0 +1,37 @@
+from django.urls import path
+
+from . import api, pages
+
+urlpatterns = [
+    path("", pages.index, name="index"),
+    path("journal/<int:journal_id>", pages.journal, name="journal"),
+    path("vak", pages.vak_page, name="vak_page"),
+    path("rating", pages.rating_page, name="rating_page"),
+    path("quartiles", pages.quartiles_page, name="quartiles_page"),
+    path("pace", pages.pace_page, name="pace_page"),
+    path("vak.csv", pages.vak_download, name="vak_download"),
+    path("vak.docx", pages.vak_word, name="vak_word"),
+    path("check", pages.check_page, name="check_page"),
+    path("match", pages.match_page, name="match_page"),
+    path("ask", pages.ask_page, name="ask_page"),
+    path("api/ask", api.api_ask, name="api_ask"),
+    path("changes", pages.changes_page, name="changes_page"),
+    path("compare", pages.compare_page, name="compare_page"),
+    path("eligible", pages.eligible_page, name="eligible_page"),
+    path("overlap", pages.overlap_page, name="overlap_page"),
+    path("portfolio", pages.portfolio_page, name="portfolio_page"),
+    path("api/orcid", api.api_orcid, name="api_orcid"),
+    path("stats", pages.stats_page, name="stats_page"),
+    path("openapi.json", api.openapi_json, name="openapi_json"),
+    path("app", pages.mini_app, name="mini_app"),
+    path("favicon.ico", pages.favicon, name="favicon"),
+    path("docs", pages.docs_page, name="docs_page"),
+    path("api/levels", api.api_levels, name="api_levels"),
+    path("api/badges", api.api_badges, name="api_badges"),
+    path("api/journal", api.api_journal, name="api_journal"),
+    path("api/vak", api.api_vak, name="api_vak"),
+    path("api/rating", api.api_rating, name="api_rating"),
+    path("api/eligible", api.api_eligible, name="api_eligible"),
+    path("api/match", api.api_match, name="api_match"),
+    path("api/specialties", api.api_specialties, name="api_specialties"),
+]

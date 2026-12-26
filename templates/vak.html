@@ -3,14 +3,14 @@
 {% macro specialties(items) %}
 <ul class="mt-3 divide-y divide-border overflow-hidden rounded-lg border border-border bg-card text-sm">
   {% for i in items %}
-  <li><a class="grid grid-cols-[4.5rem_1fr_auto] gap-x-3 px-4 py-3 hover:bg-muted" href="{{ url_for('vak_page', code=i.code) }}">
+  <li><a class="grid grid-cols-[4.5rem_1fr_auto] gap-x-3 px-4 py-3 hover:bg-muted" href="{{ url('vak_page', code=i.code) }}">
     <span class="font-medium text-primary tabular-nums">{{ i.code }}</span><span>{{ i.name }}</span>
     <span class="text-muted-foreground tabular-nums" title="журналов">{{ i.journals }}</span></a></li>
   {% endfor %}
 </ul>
 {% endmacro %}
 {% block main %}
-<form action="{{ url_for('vak_page') }}" class="flex flex-col gap-2 sm:flex-row sm:items-end">
+<form action="{{ url('vak_page') }}" class="flex flex-col gap-2 sm:flex-row sm:items-end">
   <label class="flex-1 text-sm font-medium">Код специальности или слова из её названия
     <input name="code" value="{{ raw }}" required maxlength="100" autocomplete="off" list="codes" placeholder="1.2.2 или 1.2.2 + 2.3.5"
       class="mt-2 h-11 w-full rounded-md border border-border bg-card px-3 text-base font-normal placeholder:text-muted-foreground">
@@ -25,29 +25,29 @@
   <div class="flex flex-wrap items-end justify-between gap-3">
     <div class="min-w-0"><h2 class="text-xl font-semibold">{{ "Специальность" if codes | length == 1 else "Специальности" }} {{ codes | join(" + ") }}</h2>
       {% for i in names %}<p class="mt-1 text-sm">{% if codes | length > 1 %}{{ i.code }} {% endif %}{{ i.name }}</p>{% endfor %}
-      <p class="mt-1 text-sm text-muted-foreground">Журналов{% if codes | length > 1 %}, подходящих под все коды{% endif %}: {{ hits | length }}. Перечень на {{ as_of.strftime("%d.%m.%Y") }}. <a class="text-primary underline underline-offset-4" href="{{ url_for('changes_page', code=codes | join('+')) }}">Изменения</a>{% if codes | length == 1 %} · <a class="text-primary underline underline-offset-4" href="{{ url_for('overlap_page', code=codes[0]) }}">Соседние специальности</a>{% endif %}</p></div>
+      <p class="mt-1 text-sm text-muted-foreground">Журналов{% if codes | length > 1 %}, подходящих под все коды{% endif %}: {{ hits | length }}. Перечень на {{ as_of.strftime("%d.%m.%Y") }}. <a class="text-primary underline underline-offset-4" href="{{ url('changes_page', code=codes | join('+')) }}">Изменения</a>{% if codes | length == 1 %} · <a class="text-primary underline underline-offset-4" href="{{ url('overlap_page', code=codes[0]) }}">Соседние специальности</a>{% endif %}</p></div>
   </div>
   {% if sciences | length > 1 %}
   <nav class="mt-4 flex flex-wrap gap-2 text-sm" aria-label="Отрасль науки">
-    <a class="rounded-full border border-border px-3 py-1.5 {{ 'bg-primary text-primary-foreground' if not science else 'bg-card hover:bg-muted' }}" {% if not science %}aria-current="true"{% endif %} href="{{ url_for('vak_page', code=raw) }}">Все отрасли</a>
-    {% for s in sciences %}<a class="rounded-full border border-border px-3 py-1.5 {{ 'bg-primary text-primary-foreground' if s == science else 'bg-card hover:bg-muted' }}" {% if s == science %}aria-current="true"{% endif %} href="{{ url_for('vak_page', code=raw, science=s) }}">{{ s }}</a>{% endfor %}
+    <a class="rounded-full border border-border px-3 py-1.5 {{ 'bg-primary text-primary-foreground' if not science else 'bg-card hover:bg-muted' }}" {% if not science %}aria-current="true"{% endif %} href="{{ url('vak_page', code=raw) }}">Все отрасли</a>
+    {% for s in sciences %}<a class="rounded-full border border-border px-3 py-1.5 {{ 'bg-primary text-primary-foreground' if s == science else 'bg-card hover:bg-muted' }}" {% if s == science %}aria-current="true"{% endif %} href="{{ url('vak_page', code=raw, science=s) }}">{{ s }}</a>{% endfor %}
   </nav>
   {% endif %}
   {% if hits %}
   <div class="mt-4 flex flex-wrap gap-2">
-    <a class="inline-flex h-10 items-center gap-2 rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted" href="{{ url_for('rating_page', code=codes | join('+'), science=science) }}">Сводный рейтинг</a>
-    <a class="inline-flex h-10 items-center gap-2 rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted" href="{{ url_for('quartiles_page', code=codes | join('+')) }}">Квартили</a>
-    <a class="inline-flex h-10 items-center gap-2 rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted" href="{{ url_for('pace_page', code=codes | join('+')) }}">Сроки и оплата</a>
+    <a class="inline-flex h-10 items-center gap-2 rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted" href="{{ url('rating_page', code=codes | join('+'), science=science) }}">Сводный рейтинг</a>
+    <a class="inline-flex h-10 items-center gap-2 rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted" href="{{ url('quartiles_page', code=codes | join('+')) }}">Квартили</a>
+    <a class="inline-flex h-10 items-center gap-2 rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted" href="{{ url('pace_page', code=codes | join('+')) }}">Сроки и оплата</a>
     <button id="levels" type="button" class="inline-flex h-10 items-center gap-2 rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted disabled:opacity-60">Показать уровни Белого списка</button>
-    <a class="inline-flex h-10 items-center gap-2 rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted" href="{{ url_for('vak_download', code=codes | join('+'), science=science) }}">{{ icon("download", "size-4") }}Скачать CSV</a>
-    <a class="inline-flex h-10 items-center gap-2 rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted" href="{{ url_for('vak_word', code=codes | join('+'), science=science) }}">{{ icon("download", "size-4") }}Word</a>
+    <a class="inline-flex h-10 items-center gap-2 rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted" href="{{ url('vak_download', code=codes | join('+'), science=science) }}">{{ icon("download", "size-4") }}Скачать CSV</a>
+    <a class="inline-flex h-10 items-center gap-2 rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted" href="{{ url('vak_word', code=codes | join('+'), science=science) }}">{{ icon("download", "size-4") }}Word</a>
   </div>
   <p id="levels-status" class="mt-2 text-sm text-muted-foreground" role="status"></p>
   <div class="mt-4 overflow-hidden rounded-lg border border-border bg-card">
     <table id="journals" class="w-full text-left text-sm">
       <thead class="bg-muted text-muted-foreground"><tr><th class="px-3 py-3 font-medium sm:px-4">Название</th><th class="w-24 px-2 py-3 font-medium sm:w-28 sm:px-4">ISSN</th><th class="level hidden w-16 px-2 sm:w-24 py-3 font-medium">Уровень</th></tr></thead>
       <tbody>{% for hit in hits %}<tr class="border-t border-border align-top" data-issn="{{ hit.issns[0] if hit.issns else '' }}"><td class="px-3 py-3 sm:px-4">{{ hit.title }}</td>
-        <td class="px-2 py-3 sm:px-4">{% for i in hit.issns %}<a class="block whitespace-nowrap text-primary underline-offset-4 hover:underline" title="Паспорт журнала" href="{{ url_for('index', q=i) }}">{{ i }}</a>{% else %}—{% endfor %}</td>
+        <td class="px-2 py-3 sm:px-4">{% for i in hit.issns %}<a class="block whitespace-nowrap text-primary underline-offset-4 hover:underline" title="Паспорт журнала" href="{{ url('index', q=i) }}">{{ i }}</a>{% else %}—{% endfor %}</td>
         <td class="level hidden px-2 py-3"></td></tr>{% endfor %}</tbody>
     </table>
   </div>
@@ -59,9 +59,9 @@
 {% elif raw %}
   <p class="flex gap-3 rounded-lg border border-border bg-card p-5 text-warn">{{ icon("alert") }}Не похоже на код специальности, и по словам ничего не нашлось. Код — три числа через точку, например 1.2.2.</p>
 {% else %}
-  <p class="text-sm text-muted-foreground">В перечне {{ total }} журналов, по состоянию на {{ as_of.strftime("%d.%m.%Y") }}. Можно ввести несколько кодов: найдутся журналы, подходящие под все сразу. <a class="text-primary underline underline-offset-4" href="{{ url_for('changes_page') }}">Что изменилось за полгода</a></p>
+  <p class="text-sm text-muted-foreground">В перечне {{ total }} журналов, по состоянию на {{ as_of.strftime("%d.%m.%Y") }}. Можно ввести несколько кодов: найдутся журналы, подходящие под все сразу. <a class="text-primary underline underline-offset-4" href="{{ url('changes_page') }}">Что изменилось за полгода</a></p>
   <details class="mt-5"><summary class="cursor-pointer py-2 font-medium">Все специальности: {{ directory | length }}</summary>{{ specialties(directory) }}</details>
 {% endif %}
 </div>
 {% endblock %}
-{% block scripts %}{% if hits %}<script src="{{ url_for('static', filename='levels.js') }}" defer></script>{% endif %}{% endblock %}
+{% block scripts %}{% if hits %}<script src="{{ static('levels.js') }}" defer></script>{% endif %}{% endblock %}

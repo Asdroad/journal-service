@@ -1,34 +1,32 @@
 import pytest
 
-from journals.accounts import (ADMIN, LOCK_SECONDS, MAX_FAILURES, USER, AccountError, Accounts, LastAdmin)
+from accounts import services as accounts
+from accounts.models import ADMIN, USER, User
+from accounts.services import LOCK_SECONDS, MAX_FAILURES, AccountError, LastAdmin
 
-
-class Clock:
-    def __init__(self):
-        self.now = 1_000_000.0
-
-    def __call__(self):
-        return self.now
+pytestmark = pytest.mark.django_db
 
 
 @pytest.fixture
-def clock():
-    return Clock()
+def clock(monkeypatch):
+    class Clock:
+        now = 1_000_000.0
+
+        def time(self):
+            return self.now
+
+    clock = Clock()
+    monkeypatch.setattr(accounts, "time", clock)
+    return clock
 
 
-@pytest.fixture
-def accounts(tmp_path, clock):
-    return Accounts(tmp_path / "users.sqlite", clock=clock)
-
-
-def test_register_gives_user_role_and_hides_password(accounts, tmp_path):
+def test_register_gives_user_role_and_hides_password():
     user = accounts.register("anna", "секретный-пароль")
     assert user.role == USER and not user.is_admin
-    raw = (tmp_path / "users.sqlite").read_bytes()
-    assert "секретный-пароль".encode() not in raw
+    assert "секретный-пароль" not in str(User.objects.values().get())
 
 
-def test_login_is_unique_ignoring_case(accounts):
+def test_login_is_unique_ignoring_case():
     accounts.register("Anna", "password-1")
     with pytest.raises(AccountError, match="занят"):
         accounts.register("anna", "password-2")
@@ -38,12 +36,12 @@ def test_login_is_unique_ignoring_case(accounts):
     ("ab", "password-1"), ("анна", "password-1"), ("a b c", "password-1"),
     ("anna", "short"), ("anna", "x" * 129), ("annabelle", "AnnaBelle"),
 ])
-def test_bad_login_or_password(accounts, login, password):
+def test_bad_login_or_password(login, password):
     with pytest.raises(AccountError):
         accounts.register(login, password)
 
 
-def test_authenticate(accounts):
+def test_authenticate():
     accounts.register("anna", "password-1")
     assert accounts.authenticate("anna", "password-1").user.login == "anna"
     assert accounts.authenticate("ANNA", "password-1").user.login == "anna"
@@ -51,7 +49,7 @@ def test_authenticate(accounts):
     assert accounts.authenticate("nobody", "password-1").user is None
 
 
-def test_lock_after_failures_and_unlock_later(accounts, clock):
+def test_lock_after_failures_and_unlock_later(clock):
     accounts.register("anna", "password-1")
     for _ in range(MAX_FAILURES - 1):
         assert accounts.authenticate("anna", "wrong-pass").locked == 0
@@ -62,7 +60,7 @@ def test_lock_after_failures_and_unlock_later(accounts, clock):
     assert accounts.authenticate("anna", "password-1").user is not None
 
 
-def test_success_resets_failures(accounts):
+def test_success_resets_failures():
     accounts.register("anna", "password-1")
     for _ in range(MAX_FAILURES - 1):
         accounts.authenticate("anna", "wrong-pass")
@@ -70,16 +68,16 @@ def test_success_resets_failures(accounts):
     assert accounts.authenticate("anna", "wrong-pass").locked == 0
 
 
-def test_change_password(accounts):
+def test_change_password():
     user = accounts.register("anna", "password-1")
     with pytest.raises(AccountError, match="Текущий"):
-        accounts.change_password(user.id, "wrong-pass", "password-2")
-    accounts.change_password(user.id, "password-1", "password-2")
+        accounts.change_password(user, "wrong-pass", "password-2")
+    accounts.change_password(user, "password-1", "password-2")
     assert accounts.authenticate("anna", "password-1").user is None
     assert accounts.authenticate("anna", "password-2").user is not None
 
 
-def test_last_admin_cannot_be_demoted_or_deleted(accounts):
+def test_last_admin_cannot_be_demoted_or_deleted():
     first = accounts.register("anna", "password-1")
     second = accounts.register("boris", "password-2")
     accounts.set_role(first.id, ADMIN)
@@ -89,17 +87,23 @@ def test_last_admin_cannot_be_demoted_or_deleted(accounts):
         accounts.delete(first.id)
     accounts.set_role(second.id, ADMIN)
     accounts.set_role(first.id, USER)
-    assert [u.role for u in accounts.all()] == [USER, ADMIN]
+    assert [u.role for u in User.objects.all()] == [USER, ADMIN]
 
 
-def test_unknown_role(accounts):
+def test_unknown_role():
     user = accounts.register("anna", "password-1")
     with pytest.raises(AccountError):
         accounts.set_role(user.id, "root")
 
 
-def test_delete(accounts):
+def test_delete():
     user = accounts.register("anna", "password-1")
     accounts.delete(user.id)
-    assert accounts.get(user.id) is None and accounts.authenticate("anna", "password-1").user is None
+    assert accounts.by_login("anna") is None and accounts.authenticate("anna", "password-1").user is None
 
+
+def test_database_itself_refuses_unknown_role():
+    from django.db import IntegrityError
+
+    with pytest.raises(IntegrityError):
+        User.objects.create_user("anna", "password-1", role="root")

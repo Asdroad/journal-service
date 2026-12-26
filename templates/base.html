@@ -5,43 +5,43 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Проверка научных журналов{% endblock %}</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
-  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ static('app.css') }}">
+  <link rel="icon" href="{{ static('favicon.svg') }}" type="image/svg+xml">
 </head>
 <body class="min-h-screen">
   <div class="mx-auto max-w-3xl px-4 py-8 sm:py-14">
     <header class="mb-8">
       <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
-        <h1 class="text-2xl font-semibold tracking-tight text-balance sm:text-3xl"><a href="{{ url_for('index') }}">Проверка научных журналов</a></h1>
+        <h1 class="text-2xl font-semibold tracking-tight text-balance sm:text-3xl"><a href="{{ url('index') }}">Проверка научных журналов</a></h1>
         <div class="flex items-center gap-1 text-sm">
-        {% if current_user %}
-          {% if current_user.is_admin %}<a href="{{ url_for('access.admin_users') }}" class="inline-flex h-9 items-center gap-1.5 rounded-md px-3 font-medium text-muted-foreground hover:bg-muted hover:text-foreground">{{ icon("shield", "size-4") }}Админка</a>{% endif %}
-          <a href="{{ url_for('access.account') }}" class="inline-flex h-9 items-center gap-1.5 rounded-md px-3 font-medium hover:bg-muted">{{ icon("user", "size-4") }}{{ current_user.login }}</a>
-          <form method="post" action="{{ url_for('access.logout') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        {% if user and user.is_authenticated %}
+          {% if user.is_admin %}<a href="{{ url('admin_users') }}" class="inline-flex h-9 items-center gap-1.5 rounded-md px-3 font-medium text-muted-foreground hover:bg-muted hover:text-foreground">{{ icon("shield", "size-4") }}Админка</a>{% endif %}
+          <a href="{{ url('account') }}" class="inline-flex h-9 items-center gap-1.5 rounded-md px-3 font-medium hover:bg-muted">{{ icon("user", "size-4") }}{{ user.login }}</a>
+          <form method="post" action="{{ url('logout') }}">{{ csrf_input }}
             <button class="inline-flex h-9 items-center rounded-md px-3 font-medium text-muted-foreground hover:bg-muted hover:text-foreground">Выйти</button></form>
         {% else %}
-          <a href="{{ url_for('access.login') }}" class="inline-flex h-9 items-center gap-1.5 rounded-md border border-border bg-card px-3 font-medium hover:bg-muted">{{ icon("user", "size-4") }}Войти</a>
+          <a href="{{ url('login') }}" class="inline-flex h-9 items-center gap-1.5 rounded-md border border-border bg-card px-3 font-medium hover:bg-muted">{{ icon("user", "size-4") }}Войти</a>
         {% endif %}
         </div>
       </div>
       <nav class="mt-6 grid grid-cols-2 gap-1 sm:grid-cols-6 rounded-lg bg-muted p-1 text-sm font-medium" aria-label="Разделы">
-        {% for key, url, label in [("journal", url_for("index"), "Белый список"), ("vak", url_for("vak_page"), "Перечень ВАК"), ("check", url_for("check_page"), "Проверка списка"), ("match", url_for("match_page"), "Подбор журнала"), ("eligible", url_for("eligible_page"), "Засчитается?"), ("stats", url_for("stats_page"), "Статистика")] %}
-        <a href="{{ url }}" {% if tab == key %}aria-current="page"{% endif %}
+        {% for key, href, label in [("journal", url("index"), "Белый список"), ("vak", url("vak_page"), "Перечень ВАК"), ("check", url("check_page"), "Проверка списка"), ("match", url("match_page"), "Подбор журнала"), ("eligible", url("eligible_page"), "Засчитается?"), ("stats", url("stats_page"), "Статистика")] %}
+        <a href="{{ href }}" {% if tab == key %}aria-current="page"{% endif %}
            class="{{ 'col-span-2 sm:col-span-1 ' if loop.last and loop.length is odd else '' }}rounded-md flex items-center justify-center px-2 py-2.5 text-center leading-tight {{ 'bg-card text-foreground shadow-sm' if tab == key else 'text-muted-foreground hover:text-foreground' }}">{{ label }}</a>
         {% endfor %}
       </nav>
     </header>
-    {% with messages = get_flashed_messages(with_categories=true) %}{% for kind, text in messages %}
-    <p role="status" class="mb-6 flex gap-3 rounded-lg border border-border bg-card p-4 text-sm {{ 'text-bad' if kind == 'error' else 'text-good' }}">{{ icon("alert" if kind == "error" else "check") }}{{ text }}</p>
-    {% endfor %}{% endwith %}
+    {% for message in messages %}
+    <p role="status" class="mb-6 flex gap-3 rounded-lg border border-border bg-card p-4 text-sm {{ 'text-bad' if message.tags == 'error' else 'text-good' }}">{{ icon("alert" if message.tags == "error" else "check") }}{{ message }}</p>
+    {% endfor %}
     <main>{% block main %}{% endblock %}</main>
     <footer class="mt-14 border-t border-border pt-5 text-sm text-muted-foreground">
       Источники: <a class="underline underline-offset-4" href="https://journalrank.rcsi.science/ru/record-sources/">Белый список РЦНИ</a>,
       <a class="underline underline-offset-4" href="https://vak.gisnauka.ru/documents/editions">перечень ВАК</a>.
-      Для своих программ — <a class="underline underline-offset-4" href="{{ url_for('docs_page') }}">JSON API</a>.
+      Для своих программ — <a class="underline underline-offset-4" href="{{ url('docs_page') }}">JSON API</a>.
     </footer>
   </div>
-  <script src="{{ url_for('static', filename='tip.js') }}" defer></script>
+  <script src="{{ static('tip.js') }}" defer></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

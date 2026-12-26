@@ -8,7 +8,7 @@ import collect_pace
 from journals import pace, vak
 from test_interfaces import FakeWhitelist
 from journals.whitelist import Card
-from web import create_app
+from site_client import SiteClient
 
 DOAJ_FREE = {"total": 1, "results": [{"bibjson": {
     "apc": {"has_apc": False, "url": "http://injoit.org/about"}, "publication_time_weeks": 4}}]}
@@ -90,8 +90,8 @@ def test_fast_first(index):
 
 
 def test_pace_page_lists_journals_and_warns_about_fees(index):
-    client = create_app(FakeWhitelist(), index, pace=DATA).test_client()
-    page = client.get("/pace?code=1.2.2").get_data(as_text=True)
+    client = SiteClient(FakeWhitelist(), index, pace=DATA)
+    page = client.get("/pace?code=1.2.2").text
     assert page.index("Быстрый") < page.index("Медленный") < page.index("Частый")
     assert "6 недель" in page and "5 000 RUB" in page and "раз в 1 мес." in page
     assert "уточните на сайте журнала" in page
@@ -100,15 +100,15 @@ def test_pace_page_lists_journals_and_warns_about_fees(index):
 
 def test_card_shows_pace(index):
     card = Card(1, "Быстрый", ["2222-2222"], level=2, level_year=2025)
-    client = create_app(FakeWhitelist(card=card), index, pace=DATA).test_client()
-    page = client.get("/?q=2222-2222").get_data(as_text=True)
+    client = SiteClient(FakeWhitelist(card=card), index, pace=DATA)
+    page = client.get("/?q=2222-2222").text
     assert "Сроки и оплата" in page and "6 недель" in page and "бесплатно" in page
 
 
 def test_card_without_data_shows_plain_notice(index):
     card = Card(5, "Неизвестный", ["5555-5555"], level=2, level_year=2025)
-    client = create_app(FakeWhitelist(card=card), index, pace=DATA).test_client()
-    page = client.get("/?q=5555-5555").get_data(as_text=True)
+    client = SiteClient(FakeWhitelist(card=card), index, pace=DATA)
+    page = client.get("/?q=5555-5555").text
     assert "Сроки и оплата" in page and "уточните на сайте журнала" in page
 
 

@@ -7,7 +7,7 @@ from journals.matching import MIN_WORDS, NO_LEVEL_WEIGHT, level_weight, stem, te
 from journals.whitelist import Level
 from test_interfaces import FakeWhitelist
 from test_bot import talk  # noqa: F401  (фикстура)
-from web import create_app
+from site_client import SiteClient
 
 ROWS = [
     ["1.", "Искусственный интеллект и нейронные сети", "1111-1111", "1.2.1. Искусственный интеллект и машинное обучение (технические науки)", "с 01.02.2022"],
@@ -111,7 +111,7 @@ def test_level_shifts_but_unknown_does_not(lst):
 
 
 def page(lst, **form):
-    return create_app(FakeWhitelist(), lst).test_client().post("/match", data=form).text
+    return SiteClient(FakeWhitelist(), lst).post("/match", data=form).text
 
 
 def test_web_page(lst):
@@ -124,12 +124,12 @@ def test_web_page(lst):
 
 
 def test_web_text_is_not_accepted_in_url(lst):
-    client = create_app(FakeWhitelist(), lst).test_client()
-    assert "Подходящие журналы" not in client.get("/match", query_string={"text": AI}).text
+    client = SiteClient(FakeWhitelist(), lst)
+    assert "Подходящие журналы" not in client.get("/match", {"text": AI}).text
 
 
 def test_web_without_list(tmp_path):
-    client = create_app(FakeWhitelist(), vak.VakList(tmp_path / "no.sqlite")).test_client()
+    client = SiteClient(FakeWhitelist(), vak.VakList(tmp_path / "no.sqlite"))
     assert client.get("/match").status_code == 503
 
 

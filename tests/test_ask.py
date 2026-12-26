@@ -137,7 +137,7 @@ def test_claude_is_not_asked_without_opt_in(monkeypatch):
 
 def test_ask_page_and_api(tmp_path, monkeypatch):
     from test_interfaces import FakeWhitelist
-    from web import create_app
+    from site_client import SiteClient
 
     class WL(FakeWhitelist, Cache):
         def __init__(self):
@@ -146,11 +146,11 @@ def test_ask_page_and_api(tmp_path, monkeypatch):
 
     monkeypatch.delenv("ASK_WITH_CLAUDE", raising=False)
     vak.save(vak.parse_rows(ROWS), date(2026, 11, 2), tmp_path / "w.sqlite")
-    client = create_app(WL(), vak.VakList(tmp_path / "w.sqlite")).test_client()
+    client = SiteClient(WL(), vak.VakList(tmp_path / "w.sqlite"))
     question = AI + " Уровень не ниже 2."
     page = client.post("/ask", data={"question": question}).text
     assert "уровень 1–2" in page and "Искусственный интеллект и нейронные сети" in page
     assert "Вестник университета" not in page and "никуда не отправляется" in page
-    data = client.post("/api/ask", json={"question": question}).json
+    data = client.post("/api/ask", data={"question": question}, content_type="application/json").json()
     assert data["query"]["max_level"] == 2 and data["journals"][0]["white_list"]["level"] == 1
-    assert client.post("/api/ask", json={}).status_code == 400
+    assert client.post("/api/ask", data={}, content_type="application/json").status_code == 400

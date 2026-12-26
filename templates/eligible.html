@@ -15,7 +15,7 @@
   "not_in": "Нет в Белом списке", "unknown": "Сайт РЦНИ не ответил",
 } %}
 {% block main %}
-<form action="{{ url_for('eligible_page') }}" class="grid gap-3 sm:grid-cols-[2fr_1fr_1fr_auto] sm:items-end">
+<form action="{{ url('eligible_page') }}" class="grid gap-3 sm:grid-cols-[2fr_1fr_1fr_auto] sm:items-end">
   <label class="text-sm font-medium">Журнал
     <input name="q" value="{{ query }}" required maxlength="300" autocomplete="off" placeholder="Название или ISSN" class="mt-2 h-11 w-full rounded-md border border-border bg-card px-3 text-base font-normal placeholder:text-muted-foreground"></label>
   <label class="text-sm font-medium">Когда вышла статья
@@ -24,7 +24,7 @@
     <input name="code" value="{{ raw_code }}" maxlength="100" autocomplete="off" placeholder="1.2.2" class="mt-2 h-11 w-full rounded-md border border-border bg-card px-3 text-base font-normal placeholder:text-muted-foreground"></label>
   <button class="inline-flex h-11 items-center justify-center gap-2 rounded-md bg-primary px-5 font-medium text-primary-foreground hover:opacity-90">Проверить</button>
 </form>
-<p class="mt-3 text-sm text-muted-foreground">Все статьи сразу — <a class="text-primary underline underline-offset-4" href="{{ url_for('portfolio_page') }}">по ORCID автора</a>.</p>
+<p class="mt-3 text-sm text-muted-foreground">Все статьи сразу — <a class="text-primary underline underline-offset-4" href="{{ url('portfolio_page') }}">по ORCID автора</a>.</p>
 <div class="mt-8" aria-live="polite">
 {% if bad_when %}<p class="mb-4 flex gap-3 rounded-lg border border-border bg-card p-4 text-sm text-warn">{{ icon("alert") }}Не понял дату. Подойдёт год (2024), месяц (03.2024 или «март 2024») или день (15.03.2024).</p>{% endif %}
 {% if bad_code %}<p class="mb-4 flex gap-3 rounded-lg border border-border bg-card p-4 text-sm text-warn">{{ icon("alert") }}Код специальности не распознан: проверяю по любой специальности.</p>{% endif %}
@@ -36,7 +36,7 @@
     <p class="mt-3 flex items-start gap-2 text-lg font-semibold text-{{ v[0] }}">{{ icon(v[1], "size-6 mt-0.5") }}<span>{{ v[2] }}{% if vak_verdict.status == "yes" and codes %} по {{ codes | join(" + ") }}{% endif %}</span></p>
     {% if vak_verdict.note %}<p class="mt-3 text-sm">{{ vak_verdict.note }}</p>{% endif %}
     {% if vak_verdict.status == "not_listed" and not is_issn %}<p class="mt-3 text-sm text-muted-foreground">Если журнал искали по названию, попробуйте ISSN: названия у ВАК и РЦНИ пишут по-разному.</p>{% endif %}
-    {% if vak_verdict.codes_then %}<p class="mt-4 text-sm"><span class="text-muted-foreground">Специальности журнала в этот период:</span> {% for c in vak_verdict.codes_then %}<a class="text-primary underline-offset-4 hover:underline" href="{{ url_for('vak_page', code=c) }}">{{ c }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+    {% if vak_verdict.codes_then %}<p class="mt-4 text-sm"><span class="text-muted-foreground">Специальности журнала в этот период:</span> {% for c in vak_verdict.codes_then %}<a class="text-primary underline-offset-4 hover:underline" href="{{ url('vak_page', code=c) }}">{{ c }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
     {% if vak_verdict.periods %}
     <table class="mt-4 w-full text-left text-sm">
       <thead class="text-muted-foreground"><tr><th class="py-2 pr-3 font-medium">Код</th><th class="whitespace-nowrap py-2 pr-3 font-medium">В перечне с</th><th class="py-2 font-medium">по</th></tr></thead>

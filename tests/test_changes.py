@@ -86,11 +86,11 @@ def test_release_is_archived_before_replacement(tmp_path):
 
 def test_web_page(tmp_path, monkeypatch):
     from test_interfaces import FakeWhitelist
-    from web import create_app
+    from site_client import SiteClient
     rows = NEW + [["6.", "Закрыт", "7777-7777", "1.2.2. Моделирование (технические науки)", "с 01.02.2022\nпо 01.06.2026"]]
     vak.save(vak.parse_rows(rows), date(2026, 11, 2), tmp_path / "v.sqlite")
     monkeypatch.setattr(vak, "RELEASES", tmp_path / "rel")
-    client = create_app(FakeWhitelist(), vak.VakList(tmp_path / "v.sqlite")).test_client()
+    client = SiteClient(FakeWhitelist(), vak.VakList(tmp_path / "v.sqlite"))
     page = client.get("/changes?months=12").text
     assert "Новичок" in page and "Закрыт" in page and "внутри текущего выпуска" in page
     assert "Новичок" not in client.get("/changes?months=12&code=2.3.5").text
@@ -99,17 +99,15 @@ def test_web_page(tmp_path, monkeypatch):
 
 def test_web_compares_with_saved_release(tmp_path, monkeypatch):
     from test_interfaces import FakeWhitelist
-    from web import create_app
-    import web
+    from site_client import SiteClient
     vak.save(vak.parse_rows(OLD), date(2026, 2, 11), tmp_path / "v.sqlite")
     rel = tmp_path / "rel"
     vak.archive_current(tmp_path / "v.sqlite", rel)
     vak.save(vak.parse_rows(NEW), date(2026, 11, 2), tmp_path / "v.sqlite")
-    monkeypatch.setattr(web, "list_releases", lambda: vak.list_releases(rel), raising=False)
     monkeypatch.setattr(vak, "RELEASES", rel)
     import journals.vak as jv
     monkeypatch.setattr(jv, "list_releases", lambda releases=rel: sorted(rel.glob("vak_*.sqlite")))
-    page = create_app(FakeWhitelist(), vak.VakList(tmp_path / "v.sqlite")).test_client().get("/changes?release=2026-02-11").text
+    page = SiteClient(FakeWhitelist(), vak.VakList(tmp_path / "v.sqlite")).get("/changes?release=2026-02-11").text
     assert "Ушёл" in page and "Старое имя" in page and "внутри текущего выпуска" not in page
 
 

@@ -2,12 +2,12 @@
 {% from "_icons.html" import icon %}
 {% block title %}Подбор журнала{% endblock %}
 {% block main %}
-<form method="post" action="{{ url_for('match_page') }}" class="flex flex-col gap-4">
+<form method="post" action="{{ url('match_page') }}" class="flex flex-col gap-4">{{ csrf_input }}
   <label class="text-sm font-medium">Название и аннотация статьи
     <textarea name="text" required rows="8" class="mt-2 w-full rounded-md border border-border bg-card p-3 text-base font-normal placeholder:text-muted-foreground"
       placeholder="О чём статья: два-три предложения или аннотация целиком">{{ text }}</textarea>
   </label>
-  <p class="-mt-2 text-sm text-muted-foreground">Текст обрабатывается на этом компьютере и никуда не отправляется. Можно и <a class="text-primary underline underline-offset-4" href="{{ url_for('ask_page') }}">спросить обычным языком</a>: «куда подать статью про…, уровень не ниже 2».</p>
+  <p class="-mt-2 text-sm text-muted-foreground">Текст обрабатывается на этом компьютере и никуда не отправляется. Можно и <a class="text-primary underline underline-offset-4" href="{{ url('ask_page') }}">спросить обычным языком</a>: «куда подать статью про…, уровень не ниже 2».</p>
   <div class="flex flex-col gap-2 sm:flex-row sm:items-end">
     <label class="flex-1 text-sm font-medium">Ваша специальность (необязательно)
       <input name="code" value="{{ raw }}" maxlength="100" autocomplete="off" list="codes" placeholder="1.2.2" class="mt-2 h-11 w-full rounded-md border border-border bg-card px-3 text-base font-normal placeholder:text-muted-foreground">
@@ -23,7 +23,7 @@
 {% elif result %}
   <h2 class="text-lg font-semibold">Похоже на специальности</h2>
   <ul class="mt-3 divide-y divide-border overflow-hidden rounded-lg border border-border bg-card text-sm">
-    {% for m in result.specialties %}<li><a class="grid grid-cols-[4.5rem_1fr] gap-x-3 px-4 py-3 hover:bg-muted" href="{{ url_for('vak_page', code=m.info.code) }}"><span class="font-medium text-primary tabular-nums">{{ m.info.code }}</span><span>{{ m.info.name }}</span></a></li>{% endfor %}
+    {% for m in result.specialties %}<li><a class="grid grid-cols-[4.5rem_1fr] gap-x-3 px-4 py-3 hover:bg-muted" href="{{ url('vak_page', code=m.info.code) }}"><span class="font-medium text-primary tabular-nums">{{ m.info.code }}</span><span>{{ m.info.name }}</span></a></li>{% endfor %}
   </ul>
   {% if result.synonyms %}<p class="mt-3 text-sm text-muted-foreground">Учтены слова из словаря синонимов: {{ result.synonyms | join(", ") }}. Они переведены на язык перечня ВАК.</p>{% endif %}
   <h2 class="mt-8 text-lg font-semibold">Подходящие журналы{% if codes %} по {{ codes | join(" + ") }}{% endif %}</h2>
@@ -34,7 +34,7 @@
       <thead class="bg-muted text-muted-foreground"><tr><th class="px-3 py-3 font-medium sm:px-4">Журнал</th><th class="w-24 px-2 py-3 font-medium sm:w-28 sm:px-4">ISSN</th><th class="level hidden w-16 px-2 sm:w-24 py-3 font-medium">Уровень</th></tr></thead>
       <tbody>{% for m in result.journals %}<tr class="border-t border-border align-top" data-issn="{{ m.record.issns[0] if m.record.issns else '' }}" data-score="{{ '%.4f' | format(m.score) }}">
         <td class="px-3 py-3 sm:px-4"><span class="font-medium">{{ m.record.title }}</span>{% if m.codes %}<span class="mt-1 block text-muted-foreground">Коды: {{ m.codes | join(", ") }}</span>{% endif %}{% if m.reasons %}<span class="mt-0.5 block text-muted-foreground">Ближе других по словам: {{ m.reasons | join(", ") }}</span>{% elif m.theme %}<span class="mt-0.5 block text-muted-foreground">Совпала тема специальности: {{ m.theme | join(", ") }}</span>{% endif %}</td>
-        <td class="px-2 py-3 sm:px-4">{% for i in m.record.issns %}<a class="block whitespace-nowrap text-primary underline-offset-4 hover:underline" title="Паспорт журнала" href="{{ url_for('index', q=i) }}">{{ i }}</a>{% else %}—{% endfor %}</td>
+        <td class="px-2 py-3 sm:px-4">{% for i in m.record.issns %}<a class="block whitespace-nowrap text-primary underline-offset-4 hover:underline" title="Паспорт журнала" href="{{ url('index', q=i) }}">{{ i }}</a>{% else %}—{% endfor %}</td>
         <td class="level hidden px-2 py-3"></td></tr>{% endfor %}</tbody>
     </table>
   </div>
@@ -42,4 +42,4 @@
 {% endif %}
 </div>
 {% endblock %}
-{% block scripts %}{% if result and result.journals %}<script src="{{ url_for('static', filename='levels.js') }}" defer></script>{% endif %}{% endblock %}
+{% block scripts %}{% if result and result.journals %}<script src="{{ static('levels.js') }}" defer></script>{% endif %}{% endblock %}

@@ -21,8 +21,8 @@
   <div class="col-span-2 bg-card p-4 sm:col-span-1"><dt class="text-sm text-muted-foreground">Выпуск</dt><dd class="mt-1 text-2xl font-semibold tabular-nums">{{ catalog.as_of.strftime("%d.%m.%Y") }}</dd></div>
 </dl>
 
-<p class="mt-4 text-sm"><a class="font-medium text-primary underline underline-offset-4" href="{{ url_for('overlap_page') }}">Пересечения специальностей</a> — какие специальности делят больше всего журналов.</p>
-<p class="mt-1 text-sm"><a class="font-medium text-primary underline underline-offset-4" href="{{ url_for('quartiles_page', q='Q1') }}">Где больше всего журналов Q1</a> — специальности по числу журналов выбранного квартиля.</p>
+<p class="mt-4 text-sm"><a class="font-medium text-primary underline underline-offset-4" href="{{ url('overlap_page') }}">Пересечения специальностей</a> — какие специальности делят больше всего журналов.</p>
+<p class="mt-1 text-sm"><a class="font-medium text-primary underline underline-offset-4" href="{{ url('quartiles_page', q='Q1') }}">Где больше всего журналов Q1</a> — специальности по числу журналов выбранного квартиля.</p>
 
 <section class="mt-10">
   <h2 class="text-lg font-semibold">Журналы по отраслям науки</h2>
@@ -47,7 +47,7 @@
 </section>
 
 <section class="mt-10">
-  <form action="{{ url_for('stats_page') }}" class="flex flex-wrap items-end gap-2">
+  <form action="{{ url('stats_page') }}" class="flex flex-wrap items-end gap-2">
     <h2 class="mr-auto text-lg font-semibold">Уровни Белого списка, {{ codes | join(" + ") }}</h2>
     <label class="text-sm"><span class="sr-only">Специальность</span>
       <input name="code" value="{{ codes | join(' + ') }}" maxlength="100" class="h-10 w-32 rounded-md border border-border bg-card px-3"></label>

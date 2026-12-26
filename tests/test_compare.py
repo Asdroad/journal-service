@@ -4,7 +4,7 @@ from journals import vak
 from journals.whitelist import Card, Quartile
 from test_extra import ROWS
 from test_interfaces import FakeWhitelist
-from web import create_app
+from site_client import SiteClient
 
 
 class TwoJournals(FakeWhitelist):
@@ -21,7 +21,7 @@ class TwoJournals(FakeWhitelist):
 
 def client(tmp_path, whitelist=None):
     vak.save(vak.parse_rows(ROWS), date(2026, 11, 2), tmp_path / "v.sqlite")
-    return create_app(whitelist or TwoJournals(), vak.VakList(tmp_path / "v.sqlite")).test_client()
+    return SiteClient(whitelist or TwoJournals(), vak.VakList(tmp_path / "v.sqlite"))
 
 
 def test_side_by_side_with_shared_specialties(tmp_path):

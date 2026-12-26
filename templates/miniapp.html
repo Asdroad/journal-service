@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Журналы ВАК</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  <link rel="stylesheet" href="{{ static('app.css') }}">
   {# Скрипт Telegram нужен только внутри мессенджера: тема, кнопка «Назад», вибрация. В обычном
      браузере и без сети страница работает и без него. #}
   <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
@@ -83,8 +83,8 @@
     <div class="out mt-4" aria-live="polite"></div>
   </section>
 
-  <p class="mt-10 text-center text-xs text-muted-foreground"><a class="underline underline-offset-4" href="{{ url_for('index') }}">Полная версия сайта</a></p>
+  <p class="mt-10 text-center text-xs text-muted-foreground"><a class="underline underline-offset-4" href="{{ url('index') }}">Полная версия сайта</a></p>
 </div>
-<script src="{{ url_for('static', filename='miniapp.js') }}" defer></script>
+<script src="{{ static('miniapp.js') }}" defer></script>
 </body>
 </html>

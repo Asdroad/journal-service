@@ -6,7 +6,7 @@
   <ul class="mt-4 divide-y divide-border text-sm">
     {% for s in active %}
     <li class="grid grid-cols-[4.5rem_1fr] gap-x-3 py-2.5 sm:grid-cols-[4.5rem_1fr_auto]">
-      <a class="font-medium text-primary underline-offset-4 hover:underline" href="{{ url_for('vak_page', code=s.code) }}">{{ s.code }}</a>
+      <a class="font-medium text-primary underline-offset-4 hover:underline" href="{{ url('vak_page', code=s.code) }}">{{ s.code }}</a>
       <span>{{ s.name }}</span>
       <span class="col-start-2 text-muted-foreground tabular-nums sm:col-start-3">{% if s.start %}с {{ s.start.strftime("%d.%m.%Y") }}{% endif %}</span>
     </li>

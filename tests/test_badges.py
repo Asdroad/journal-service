@@ -6,7 +6,7 @@ from journals.vak import VakList, parse_rows, save
 from journals.whitelist import Level
 from test_interfaces import FakeWhitelist
 from test_vak import ROWS
-from web import create_app
+from site_client import SiteClient
 
 
 class Whitelist(FakeWhitelist):
@@ -25,12 +25,12 @@ class Whitelist(FakeWhitelist):
 @pytest.fixture
 def app_with(tmp_path):
     save(parse_rows(ROWS), date(2026, 2, 11), tmp_path / "v.sqlite")
-    return lambda wl: create_app(wl, VakList(tmp_path / "v.sqlite")).test_client()
+    return lambda wl: SiteClient(wl, VakList(tmp_path / "v.sqlite"))
 
 
 def test_badges_join_vak_and_white_list(app_with):
     wl = Whitelist(cached={"2307-8162": Level(1, 4, 2025, None)}, live={"2713-1734": None})
-    data = app_with(wl).get("/api/badges?issn=2307-8162,2713-1734,0000-0000").json
+    data = app_with(wl).get("/api/badges?issn=2307-8162,2713-1734,0000-0000").json()
     assert data["2307-8162"]["vak"] == ["1.2.2", "2.3.5", "2.3.8"] and data["2307-8162"]["level"] == 4
     assert data["2307-8162"]["white_list"] == "in"
     assert data["2713-1734"]["white_list"] == "not_in" and data["2713-1734"]["vak"] == ["1.2.2"]
@@ -41,7 +41,7 @@ def test_badges_join_vak_and_white_list(app_with):
 
 
 def test_badges_dead_site_is_unknown(app_with):
-    data = app_with(Whitelist(down=True)).get("/api/badges?issn=2307-8162").json
+    data = app_with(Whitelist(down=True)).get("/api/badges?issn=2307-8162").json()
     assert data["2307-8162"]["white_list"] == "unknown" and data["2307-8162"]["vak"]
 
 

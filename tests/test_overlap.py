@@ -60,10 +60,10 @@ def test_radial_layout_starts_at_the_top_and_scales_lines(index):
 
 def test_overlap_page(tmp_path):
     from test_interfaces import FakeWhitelist
-    from web import create_app
+    from site_client import SiteClient
 
     vak.save(vak.parse_rows(ROWS), date(2026, 11, 2), tmp_path / "w.sqlite")
-    client = create_app(FakeWhitelist(), vak.VakList(tmp_path / "w.sqlite")).test_client()
+    client = SiteClient(FakeWhitelist(), vak.VakList(tmp_path / "w.sqlite"))
     page = client.get("/overlap?code=1.2.2").text
     assert "1.2.2 Моделирование" in page and "/overlap?code=2.3.1" in page and "code=1.2.2%2B2.3.1" in page
     assert "нет" in client.get("/overlap?code=9.9.9").text

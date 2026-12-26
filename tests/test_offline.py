@@ -91,7 +91,7 @@ def test_web_and_bot_show_the_saved_date(tmp_path):
     card = Card(1, "Журнал", ["2307-8162"], included="09.09.2025", saved_on=TODAY)
     assert f"данные на {TODAY}" in messages.card_message(card)
     from test_interfaces import FakeWhitelist
-    from web import create_app
+    from site_client import SiteClient
     from journals.vak import VakList
-    page = create_app(FakeWhitelist(card=card), VakList(tmp_path / "no.sqlite")).test_client().get("/?q=x").text
+    page = SiteClient(FakeWhitelist(card=card), VakList(tmp_path / "no.sqlite")).get("/?q=x").text
     assert f"данные на {TODAY}" in page

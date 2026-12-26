@@ -2,7 +2,7 @@
 {% from "_icons.html" import icon %}
 {% block title %}Проверка списка литературы{% endblock %}
 {% block main %}
-<form method="post" action="{{ url_for('check_page') }}" class="flex flex-col gap-4">
+<form method="post" action="{{ url('check_page') }}" class="flex flex-col gap-4">{{ csrf_input }}
   <label class="text-sm font-medium">Список литературы: один источник в строке, можно просто ISSN
     <textarea name="text" required rows="8" class="mt-2 w-full rounded-md border border-border bg-card p-3 text-base font-normal placeholder:text-muted-foreground"
       placeholder="Иванов И. И. Статья // International Journal of Open Information Technologies. 2023. Т. 11&#10;2713-1734">{{ text }}</textarea>
@@ -26,7 +26,7 @@
     <li class="px-4 py-4">
       <p class="text-muted-foreground [overflow-wrap:anywhere]">{{ loop.index }}. {{ r.line }}</p>
       {% if r.record %}
-      <p class="mt-2 font-medium">{% if not r.sure %}<span class="text-warn">Возможно: </span>{% endif %}{% if r.issn %}<a class="text-primary underline-offset-4 hover:underline" href="{{ url_for('index', q=r.issn) }}">{{ r.record.title }}</a>{% else %}{{ r.record.title }}{% endif %}</p>
+      <p class="mt-2 font-medium">{% if not r.sure %}<span class="text-warn">Возможно: </span>{% endif %}{% if r.issn %}<a class="text-primary underline-offset-4 hover:underline" href="{{ url('index', q=r.issn) }}">{{ r.record.title }}</a>{% else %}{{ r.record.title }}{% endif %}</p>
       <p class="mt-1.5 flex flex-wrap gap-x-5 gap-y-1">
         <span class="{{ 'text-good' if r.in_vak_now else 'text-bad' }}">Сейчас в перечне: {{ "да" if r.in_vak_now else "нет" }}</span>
         {% if r.year %}<span class="{{ {'yes': 'text-good', 'no': 'text-bad', 'part': 'text-warn'}.get(r.in_year, 'text-muted-foreground') }}">В {{ r.year }} году: {{ IN_YEAR[r.in_year] }}</span>{% endif %}

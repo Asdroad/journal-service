@@ -6,7 +6,7 @@
   {% for c in items %}
   <li class="px-4 py-3">
     <span class="font-medium">{{ c.title }}</span>
-    <span class="text-muted-foreground tabular-nums"> · {% for i in c.issns %}<a class="text-primary underline-offset-4 hover:underline" href="{{ url_for('index', q=i) }}">{{ i }}</a>{% if not loop.last %}, {% endif %}{% else %}без ISSN{% endfor %}</span>
+    <span class="text-muted-foreground tabular-nums"> · {% for i in c.issns %}<a class="text-primary underline-offset-4 hover:underline" href="{{ url('index', q=i) }}">{{ i }}</a>{% if not loop.last %}, {% endif %}{% else %}без ISSN{% endfor %}</span>
     {% if c.old_title %}<span class="mt-1 block text-muted-foreground">Было: {{ c.old_title }}</span>{% endif %}
     {% if c.added and kind != "gone" %}<span class="mt-1 block text-good">+ {{ c.added | join(", ") }}</span>{% endif %}
     {% if c.removed and kind != "new" %}<span class="mt-1 block text-bad">− {{ c.removed | join(", ") }}</span>{% endif %}
@@ -15,7 +15,7 @@
 </ul>
 {% endmacro %}
 {% block main %}
-<form action="{{ url_for('changes_page') }}" class="flex flex-col gap-3 sm:flex-row sm:items-end">
+<form action="{{ url('changes_page') }}" class="flex flex-col gap-3 sm:flex-row sm:items-end">
   {% if releases %}
   <label class="text-sm font-medium">Сравнить с выпуском
     <select name="release" class="mt-2 h-11 w-full rounded-md border border-border bg-card px-3 text-base font-normal">

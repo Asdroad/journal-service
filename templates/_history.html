@@ -46,7 +46,7 @@
       {% for year, left in timeline.years %}<span class="absolute -translate-x-1/2 tabular-nums {{ 'hidden sm:inline' if loop.index0 is odd else '' }}" style="left: {{ left }}%">{{ year }}</span>{% endfor %}
     </div>
     {% for t in timeline.tracks %}
-    <a class="py-1.5 font-medium tabular-nums {{ 'text-primary underline-offset-4 hover:underline' if t.active else 'text-muted-foreground' }}" href="{{ url_for('vak_page', code=t.code) }}" title="{{ t.name }}">{{ t.code }}</a>
+    <a class="py-1.5 font-medium tabular-nums {{ 'text-primary underline-offset-4 hover:underline' if t.active else 'text-muted-foreground' }}" href="{{ url('vak_page', code=t.code) }}" title="{{ t.name }}">{{ t.code }}</a>
     <div class="relative my-1.5 h-4 rounded-sm bg-muted">
       {% for year, left in timeline.years[1:] %}<span class="absolute inset-y-0 w-px bg-border" style="left: {{ left }}%" aria-hidden="true"></span>{% endfor %}
       {% for s in t.spans %}

@@ -95,7 +95,7 @@ def test_level_card_needs_one_api_request_and_keeps_inclusion_date():
 
 def make_client(tmp_path, fetch):
     from test_interfaces import FakeWhitelist
-    from web import create_app
+    from site_client import SiteClient
 
     class WL(FakeWhitelist, Whitelist):
         def __init__(self):
@@ -103,7 +103,7 @@ def make_client(tmp_path, fetch):
             Whitelist.__init__(self, {"2307-8162": CARD})
 
     save(parse_rows(ROWS), date(2026, 2, 11), tmp_path / "w.sqlite")
-    return create_app(WL(), VakList(tmp_path / "w.sqlite"), orcid_works=fetch).test_client()
+    return SiteClient(WL(), VakList(tmp_path / "w.sqlite"), orcid_works=fetch)
 
 
 def test_portfolio_page_and_api(tmp_path):
@@ -117,7 +117,7 @@ def test_portfolio_page_and_api(tmp_path):
     page = client.get("/portfolio?orcid=https://orcid.org/0000-0002-1825-0097&code=1.2.2").text
     assert asked == ["0000-0002-1825-0097"]
     assert "Моя статья" in page and "засчитается" in page and "Монография" not in page
-    data = client.get("/api/orcid?id=0000-0002-1825-0097&code=1.2.2").json
+    data = client.get("/api/orcid?id=0000-0002-1825-0097&code=1.2.2").json()
     assert data["counted"] == 1 and data["works"][0]["vak"] == "yes" and data["works"][0]["level"] == 3
 
 

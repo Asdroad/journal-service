@@ -2,7 +2,7 @@
 {% import "_pace.html" as pacing %}
 {% block title %}Сроки и оплата публикации{% endblock %}
 {% block main %}
-<form action="{{ url_for('pace_page') }}" class="flex flex-col gap-2 sm:flex-row sm:items-end">
+<form action="{{ url('pace_page') }}" class="flex flex-col gap-2 sm:flex-row sm:items-end">
   <label class="flex-1 text-sm font-medium">Специальность → где быстрее опубликоваться
     <input name="code" value="{{ raw }}" maxlength="100" autocomplete="off" placeholder="1.2.2"
       class="mt-2 h-11 w-full rounded-md border border-border bg-card px-3 text-base font-normal placeholder:text-muted-foreground">
@@ -26,7 +26,7 @@
     <li class="grid grid-cols-[2rem_1fr] gap-x-3 px-4 py-3 sm:grid-cols-[2.5rem_1fr_16rem]">
       <span class="pt-0.5 tabular-nums text-muted-foreground">{{ loop.index }}</span>
       <div class="min-w-0">
-        <a class="font-medium underline-offset-4 hover:underline" href="{{ url_for('index', q=r.issns[0]) if r.issns else '#' }}">{{ r.title }}</a>
+        <a class="font-medium underline-offset-4 hover:underline" href="{{ url('index', q=r.issns[0]) if r.issns else '#' }}">{{ r.title }}</a>
         <p class="mt-1 text-muted-foreground">ISSN {{ r.issns | join(", ") or "—" }}{% if r.pace and r.pace.works %} · статей за {{ r.pace.year }}: {{ r.pace.works }}{% endif %}</p>
       </div>
       <div class="col-start-2 mt-1 sm:col-start-3 sm:mt-0 sm:text-right"><p>{{ pacing.speed(r.pace) }}</p><p class="mt-1">{{ pacing.fee(r.pace) }}</p></div>

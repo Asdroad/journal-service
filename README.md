@@ -2,7 +2,7 @@
 
 [![tests](https://github.com/Asdroad/journal-service/actions/workflows/tests.yml/badge.svg)](https://github.com/Asdroad/journal-service/actions/workflows/tests.yml)
 
-Веб-сервис и Telegram-бот на общей логике.
+Веб-сервис на Django и Telegram-бот на общей логике.
 
 **Журналы**
 - **Паспорт журнала** — по названию или ISSN: Белый список, уровень, квартиль и все действующие
@@ -85,6 +85,8 @@ JSON для своих скриптов — все методы с пример�
 | `WEBAPP_URL` | Mini App: https-адрес сервиса. Telegram не откроет `http://127.0.0.1`, для показа подойдёт `cloudflared tunnel --url http://127.0.0.1:5050` |
 | `ASK_WITH_CLAUDE=1` | разбор вопросов обычным языком через Claude (ключ — `ANTHROPIC_API_KEY` или `ant auth login`); текст вопроса уходит в Anthropic. Без неё вопрос разбирают правила и он никуда не уходит |
 | `OPENALEX_KEY` | быстрее `make openalex` |
+| `ALLOWED_HOSTS` | другие адреса сайта через запятую: на незнакомый адрес Django отвечает ошибкой 400. Адрес из `WEBAPP_URL` разрешён сам |
+| `DJANGO_DEBUG=1` | подробная страница ошибки для разработки; на показе не включать |
 
 ## Вход и роли
 
@@ -101,7 +103,9 @@ JSON для своих скриптов — все методы с пример�
 зарегистрируйтесь на сайте и выполните `make admin LOGIN=имя`. Последнего админа нельзя ни удалить,
 ни разжаловать. После 5 неверных паролей вход блокируется на 5 минут.
 
-Пароли хранятся только в виде хэша, база — `data/users.sqlite`, в репозиторий она не попадает.
+Пароли хранятся только в виде хэша (scrypt), база — `data/site.sqlite3`, в репозиторий она не попадает.
+Учётные записи из прежней базы `data/users.sqlite` `make run` переносит при первом запуске, пароли
+остаются прежними. Вручную — `python manage.py import_users`.
 
 ## Устройство
 
@@ -124,9 +128,11 @@ JSON для своих скриптов — все методы с пример�
 | `extension/` | расширение для браузера |
 | `journals/stats.py` | цифры для статистики |
 | `journals/sciences.py` | отрасли наук с исправлением опечаток перечня |
-| `journals/accounts.py`, `access.py` | учётные записи и роли; страницы входа, кабинета и админки |
+| `config/` | проект Django: настройки, корневые маршруты, подключение Jinja2 |
+| `website/` | страницы (`pages.py`), JSON API (`api.py`), источники данных и ответы на ошибки |
+| `accounts/` | учётные записи и роли: модель, правила, вход, кабинет, админка, команды `users` и `import_users` |
 | `journals/messages.py`, `export.py`, `docx_export.py` | тексты бота, CSV, Word |
-| `web.py`, `bot.py`, `run.py`, `manage_users.py` | точки входа |
+| `manage.py`, `bot.py`, `run.py` | точки входа |
 | `import_vak.py`, `warm_cache.py`, `enrich_openalex.py`, `build_embeddings.py` | загрузка данных |
 | `data/vak.sqlite`, `data/openalex.sqlite` | перечень и статьи — в репозитории, чтобы сервис работал сразу после клонирования |
 

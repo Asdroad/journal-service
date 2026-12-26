@@ -119,10 +119,10 @@ def test_card_keeps_levels_by_year():
 
 def page(tmp_path, card=None, **args):
     from test_interfaces import FakeWhitelist
-    from web import create_app
+    from site_client import SiteClient
     vak.save(vak.parse_rows(ROWS), AS_OF, tmp_path / "w.sqlite")
-    client = create_app(FakeWhitelist(card=card), vak.VakList(tmp_path / "w.sqlite")).test_client()
-    return client.get("/eligible", query_string=args).text
+    client = SiteClient(FakeWhitelist(card=card), vak.VakList(tmp_path / "w.sqlite"))
+    return client.get("/eligible", args).text
 
 
 def test_page_yes(tmp_path):

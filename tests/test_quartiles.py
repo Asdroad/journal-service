@@ -7,7 +7,7 @@ import pytest
 from journals import quartiles, vak
 from journals.whitelist import Level, Quartile
 from test_rating import Cache
-from web import create_app
+from site_client import SiteClient
 from test_interfaces import FakeWhitelist
 
 ROWS = [
@@ -80,7 +80,7 @@ class WithCache(FakeWhitelist):
 
 
 def client(index_path):
-    return create_app(WithCache(), vak.VakList(index_path)).test_client()
+    return SiteClient(WithCache(), vak.VakList(index_path))
 
 
 def test_pages(index, tmp_path):

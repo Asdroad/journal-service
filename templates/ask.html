@@ -2,14 +2,14 @@
 {% from "_icons.html" import icon %}
 {% block title %}Вопрос обычным языком{% endblock %}
 {% block main %}
-<form method="post" action="{{ url_for('ask_page') }}" class="flex flex-col gap-3">
+<form method="post" action="{{ url('ask_page') }}" class="flex flex-col gap-3">{{ csrf_input }}
   <label class="text-sm font-medium">Спросите, как спросили бы научного руководителя
     <textarea name="question" required rows="3" maxlength="2000" class="mt-2 w-full rounded-md border border-border bg-card p-3 text-base font-normal placeholder:text-muted-foreground"
       placeholder="Куда подать статью про обнаружение кибератак в промышленных сетях, уровень не ниже 2, по 2.3.6?">{{ question }}</textarea>
   </label>
   <p class="text-sm text-muted-foreground">{% if claude %}Вопрос разбирает Claude: текст вопроса уходит в Anthropic. Ответ всё равно собирается из перечня ВАК и Белого списка.{% else %}Вопрос разбирается на этом компьютере и никуда не отправляется. Понимает тему, коды специальностей, «уровень не ниже 2», «Q1 или Q2» и «в Белом списке».{% endif %}</p>
   <div><button class="inline-flex h-11 items-center justify-center gap-2 rounded-md bg-primary px-5 font-medium text-primary-foreground hover:opacity-90">{{ icon("search") }}Найти журналы</button>
-    <a class="ml-3 text-sm text-primary underline underline-offset-4" href="{{ url_for('match_page') }}">Подбор по аннотации</a></div>
+    <a class="ml-3 text-sm text-primary underline underline-offset-4" href="{{ url('match_page') }}">Подбор по аннотации</a></div>
 </form>
 
 <div class="mt-8" aria-live="polite">
@@ -31,7 +31,7 @@
     {% for r in result.rows %}
     <li class="grid gap-1 px-4 py-3 sm:grid-cols-[1fr_9rem] sm:gap-x-4">
       <div class="min-w-0">
-        <a class="font-medium underline-offset-4 hover:underline" href="{{ url_for('index', q=r.match.record.issns[0]) if r.match.record.issns else '#' }}">{{ r.match.record.title }}</a>
+        <a class="font-medium underline-offset-4 hover:underline" href="{{ url('index', q=r.match.record.issns[0]) if r.match.record.issns else '#' }}">{{ r.match.record.title }}</a>
         <p class="text-muted-foreground">Коды: {{ r.match.codes | join(", ") or "—" }}{% if r.match.reasons %} · по словам: {{ r.match.reasons | join(", ") }}{% endif %}</p>
       </div>
       <p class="text-muted-foreground sm:text-right">{% if r.level not in ("unknown", None) %}{% if r.level.excluded %}исключён{% elif r.level.level %}уровень {{ r.level.level }}{% else %}в БС{% endif %}{% elif r.level is none %}нет в БС{% endif %}{% if r.quartile %} · {{ r.quartile }}{% endif %}</p>
