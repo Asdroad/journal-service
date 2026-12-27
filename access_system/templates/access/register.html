@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "access/_form.html" import field, error_box, submit %}
+{% block title %}Регистрация{% endblock %}
+{% block main %}
+<section class="mx-auto max-w-sm">
+  <h2 class="text-xl font-semibold">Регистрация</h2>
+  <form method="post" action="{{ url('register') }}" class="mt-6 grid gap-4">
+    {{ csrf_input }}
+    {{ error_box(error) }}
+    {{ field("login", "Логин", value=login, autocomplete="username", hint="От 3 до 32 латинских букв, цифр и знаков _ . -") }}
+    {{ field("password", "Пароль", type="password", autocomplete="new-password", hint="Не короче 8 символов и не такой, как логин") }}
+    {{ field("password2", "Пароль ещё раз", type="password", autocomplete="new-password") }}
+    {{ submit("Зарегистрироваться") }}
+  </form>
+  <p class="mt-6 text-sm text-muted-foreground">Уже есть учётная запись? <a class="text-primary underline underline-offset-4" href="{{ url('login') }}">Войти</a>.</p>
+</section>
+{% endblock %}

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block main %}
+{% set role = "admin" if user.is_authenticated and user.is_admin else ("user" if user.is_authenticated else "guest") %}
+<section>
+  <h2 class="text-xl font-semibold">Кто вы на этом сайте</h2>
+  <p class="mt-2 text-sm text-muted-foreground">
+    {% if role == "guest" %}Вы не вошли. Зарегистрируйтесь или войдите, чтобы открыть кабинет.
+    {% elif role == "user" %}Вы вошли как <b class="text-foreground">{{ user.login }}</b> с ролью «пользователь».
+    {% else %}Вы вошли как <b class="text-foreground">{{ user.login }}</b> с ролью «админ».{% endif %}
+  </p>
+  <ul class="mt-6 grid gap-3 sm:grid-cols-3">
+    {% for key, title, ic, what in [
+      ("guest", "Гость", "lock", "Видит эту страницу, может зарегистрироваться и войти"),
+      ("user", "Пользователь", "user", "Плюс личный кабинет и смена пароля"),
+      ("admin", "Админ", "shield", "Плюс админка: роли и удаление пользователей")] %}
+    <li class="rounded-lg border p-4 {{ 'border-primary bg-card' if key == role else 'border-border' }}">
+      <p class="flex items-center gap-2 font-medium">{{ icon(ic, "size-4") }}{{ title }}</p>
+      <p class="mt-1.5 text-sm text-muted-foreground">{{ what }}</p>
+      {% if key == role %}<p class="mt-2 text-sm font-medium text-primary">Это вы</p>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+<section class="mt-10">
+  <h2 class="text-xl font-semibold">Куда пойти</h2>
+  <ul class="mt-4 divide-y divide-border rounded-lg border border-border bg-card text-sm">
+    {% if role == "guest" %}
+    <li class="p-4"><a class="font-medium text-primary underline underline-offset-4" href="{{ url('register') }}">Регистрация</a> — новая учётная запись всегда получает роль «пользователь»</li>
+    <li class="p-4"><a class="font-medium text-primary underline underline-offset-4" href="{{ url('login') }}">Вход</a> — после 5 неверных паролей логин закрывается на 5 минут</li>
+    {% endif %}
+    <li class="p-4"><a class="font-medium text-primary underline underline-offset-4" href="{{ url('account') }}">Личный кабинет</a> — {{ "откроется" if user.is_authenticated else "гостя отправит на вход" }}</li>
+    <li class="p-4"><a class="font-medium text-primary underline underline-offset-4" href="{{ url('admin_users') }}">Админка</a> —
+      {% if role == "admin" %}откроется{% elif role == "user" %}пользователю ответит «Нет доступа» (403){% else %}гостя отправит на вход{% endif %}</li>
+  </ul>
+  <p class="mt-4 text-sm text-muted-foreground">Первого админа назначают в терминале:</p>
+  <p class="mt-2 w-fit max-w-full rounded-md bg-muted px-3 py-2 font-mono text-sm">python run.py admin логин</p>
+</section>
+{% endblock %}
